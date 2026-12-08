@@ -11,10 +11,11 @@ window.STEPS = [
       "Each page has one step. Copy the prompt, paste it into your agent, and click Next when the check passes.",
     ],
     checklist: [
-      "A laptop with Node.js 22 or later (run node -v)",
+      "A laptop with Node.js 22 (20.9 or later works). Run node -v to check.",
       "A coding agent, for example Claude Code",
       "The Farcaster app on your phone, signed in",
       "A free Vercel account (vercel.com) to put your app online",
+      "Optional: an Anthropic API key, only if you add AI to your app",
     ],
   },
   {
@@ -36,9 +37,10 @@ window.STEPS = [
       "The starter is a working mini app. It already shows who opened it, talks to an AI and shares to the feed.",
       "Give this prompt to your agent. It downloads the starter and starts it on your laptop.",
     ],
-    prompt: `Clone {REPO} into a new folder called my-miniapp, run npm install, then start it with npm run dev. Tell me when http://localhost:3000 is up. Then read AGENTS.md so you know the rules of this project.`,
+    prompt: `Clone {REPO} into a new folder called my-miniapp, run npm install, then start it with npm run dev. Tell me the local address it prints, usually http://localhost:3000. Then read AGENTS.md so you know the rules of this project.`,
     commands: ["git clone {REPO} my-miniapp", "cd my-miniapp", "npm install", "npm run dev"],
-    check: "http://localhost:3000 shows the demo app with \"Browser mode\" under your name.",
+    check: "http://localhost:3000 shows the demo app with \"Browser mode (not in Farcaster)\" under the name.",
+    help: "npm install can report vulnerabilities in Farcaster's own packages. They do not stop the workshop, so continue. If localhost:3000 shows a different app, another program uses that port. Stop it, or run npm run dev -- -p 3001 and use http://localhost:3001.",
   },
   {
     id: "idea",
@@ -81,9 +83,11 @@ window.STEPS = [
     body: [
       "The starter has an AI route at /api/ai. You only change its instructions.",
       "You need an Anthropic API key. Put it in a file called .env.local, never in your code or in a chat.",
+      "Your key pays for every message. Make a new key for this workshop, set a low spend limit in the Anthropic Console, and delete the key when you are done.",
+      "After you deploy, the AI only answers people who open your app inside Farcaster, with a limit per person. In a normal browser it shows \"Open the app inside Farcaster\".",
     ],
     commands: ["cp .env.example .env.local", "# then open .env.local and paste your key after ANTHROPIC_API_KEY="],
-    prompt: `In app/api/ai/route.ts, change SYSTEM_PROMPT so the AI acts as: [ROLE, FOR EXAMPLE "a coach who asks one question at a time"]. Then connect it to my UI in app/App.tsx through POST /api/ai. Keep replies short for a phone screen.`,
+    prompt: `In app/api/ai/route.ts, change SYSTEM_PROMPT so the AI acts as: [ROLE, FOR EXAMPLE "a coach who asks one question at a time"]. Do not remove the sign-in check or the limits. Then connect it to my UI in app/App.tsx with authFetch("/api/ai") from lib/useMiniApp.ts, not plain fetch. Keep replies short for a phone screen.`,
     check: "The AI answers in your app.",
   },
   {
@@ -104,8 +108,8 @@ window.STEPS = [
       "Farcaster can only open apps on a public https address. Vercel gives you one in about a minute.",
       "Use --prod. Other Vercel links are private by default and Farcaster cannot open them.",
     ],
-    prompt: `Deploy this app to Vercel production with npx vercel --prod. If I use the AI, add ANTHROPIC_API_KEY to Vercel production with npx vercel env add ANTHROPIC_API_KEY production and deploy again. Then run npm run check -- <my production URL> and fix everything it reports.`,
-    commands: ["npx vercel --prod", "npm run check -- https://YOUR-APP.vercel.app"],
+    prompt: `Deploy this app to Vercel production with npx vercel --prod. If I use the AI, stop and ask me to run npx vercel env add ANTHROPIC_API_KEY production myself, so the key never goes into this chat. Then deploy again. Then run npm run check -- <my production URL> and fix everything it reports.`,
+    commands: ["npx vercel --prod", "# only if you use the AI: paste your key when it asks", "npx vercel env add ANTHROPIC_API_KEY production", "npx vercel --prod", "npm run check -- https://YOUR-APP.vercel.app"],
     check: "npm run check says PASSED for your .vercel.app URL.",
   },
   {

@@ -31,4 +31,4 @@ Post the link in a cast. It shows as a card with a button that opens your app.
 | `lib/config.ts` | Name, colors, button text. The icon and share images follow it. |
 | `app/api/ai/route.ts` | The AI's instructions. Optional, needs `ANTHROPIC_API_KEY`. |
 
-You need Node.js 22, a free Vercel account and the Farcaster app. No secrets are in this repo: keys go in `.env.local` or in Vercel.
+You need Node.js 22 (20.9 or later works), a free Vercel account and the Farcaster app. No secrets are in this repo: keys go in `.env.local` or in Vercel.

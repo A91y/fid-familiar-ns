@@ -44,7 +44,9 @@ The look follows the Farcaster web client: Inter 15px, violet `#7959ff`, light a
 - **Only `fc:miniapp`.** Do not add `fc:frame`, `fc:frame:image`, `fc:frame:button` or other Frames v1 tags. Use `"version": "1"` and `launch_miniapp`. Do not invent manifest fields: the schema is in `@farcaster/miniapp-core`.
 - **Do not post for the user.** Use `composeCast` (or `share()`) so the person posts from their own composer.
 - **Do not turn on Vercel Bot Protection or Attack Challenge Mode.** They block Farcaster from reading `/`, the manifest and the images. The splash then hangs and cards break.
-- **No secrets in client code.** API keys stay in route handlers and env vars.
+- **No secrets in client code.** API keys stay in route handlers and env vars. Never ask the person to paste a key into the chat. Let them run `npx vercel env add` or edit `.env.local` themselves.
+- **Keep `/api/ai` protected.** In production it needs a verified Farcaster user and has a per-user limit. Anyone can read a public URL, and the person's key pays for each call.
+- **Keep `package-lock.json`.** It pins versions that are at least a week old. Do not run `npm update` or upgrade packages during the workshop.
 - **`localStorage` is per device.** For anything other players must see, use a server store (see Recipes).
 
 ## SDK cheat sheet (`@farcaster/miniapp-sdk` 0.4)
@@ -73,7 +75,9 @@ Full reference for agents: https://miniapps.farcaster.xyz/llms-full.txt (start w
 
 ## AI route
 
-`POST /api/ai` with `{ messages: [{ role: "user" | "assistant", content }] }` returns `{ text }`. It uses the Anthropic SDK with model `claude-opus-5-5` at effort `low` for fast replies. Give the AI its role in `SYSTEM_PROMPT`. Keep the whole chat history on the client and send it each time. The route keeps the last 30 messages. The route is open to anyone. To limit use to Farcaster users, add `if (!(await getFid(req))) return 401` at the top.
+`POST /api/ai` with `{ messages: [{ role: "user" | "assistant", content }] }` returns `{ text }`. It uses the Anthropic SDK with model `claude-opus-5-5` at effort `low` for fast replies. Give the AI its role in `SYSTEM_PROMPT`. Keep the whole chat history on the client and send it each time. The route keeps the last 20 messages, 1000 characters each.
+
+The person's API key pays for every call, and the deployed URL is public. So on the production deploy (`VERCEL_ENV=production`) the route only answers verified Farcaster users (`getFid`), with a limit of 30 messages per user per 10 minutes. Local `npm run dev` skips the check, because Quick Auth works only inside Farcaster. Call the route with `authFetch("/api/ai")`, never plain `fetch`. Do not remove the check or raise the limits unless the person asks.
 
 Structured output (e.g. a game state as JSON): ask for JSON in `SYSTEM_PROMPT` and call `JSON.parse` in a `try` block.
 
@@ -125,7 +129,20 @@ You do not need this to open or share the app. You need it for "Add app", notifi
 | Vercel login page instead of the app | You used a preview deploy. Use `npx vercel --prod`. |
 | `ANTHROPIC_API_KEY is not set` | Add it to `.env.local` (local) or `npx vercel env add ANTHROPIC_API_KEY production`, then redeploy. |
 | `/api/me` returns 401 in the browser | Expected. Quick Auth works only inside Farcaster. |
+| `/api/ai` says "Open the app inside Farcaster" | Expected in a normal browser after deploy. Inside Farcaster, make sure the UI calls `authFetch`, not `fetch`. |
+| `/api/ai` returns 401 inside Farcaster | The app is open on a different domain than `baseUrl()`. Open the production URL, or set `NEXT_PUBLIC_URL` to the domain you use and redeploy. |
+| `npm install` fails with 403 or "No matching version" | A security tool may block packages published in the last few days. Keep `package-lock.json` as it is and do not upgrade packages during the workshop. |
 | Splash hangs or card is broken, but `npm run check` passes | Vercel Bot Protection or Attack Challenge Mode is on. Turn it off, or add Firewall bypass rules for `/` and `/.well-known/` in the Vercel dashboard. |
 | iOS keyboard covers the input | The keyboard overlays the webview instead of resizing it. Put inputs near the top, or scroll the input into view on focus. |
 | `addMiniApp()` throws `InvalidDomainManifestJson` | The manifest is not signed for this exact domain, or you are on a tunnel. |
 | Check fails "Special characters are not allowed" | Remove `& / + @ #` etc. from `subtitle`, `description` and `tagline`. |
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
