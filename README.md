@@ -2,12 +2,12 @@
 
 Build a Farcaster mini app in 60 minutes with a coding agent. It works out of the box: change one file, deploy, cast the link.
 
-**Follow the tutorial:** open [`docs/index.html`](docs/index.html) in your browser (or the GitHub Pages link from your host). One step per page, each with a prompt to copy.
+**Follow the tutorial:** https://vrnvrn.github.io/farcaster-miniapp-starter/ (or open `docs/index.html` in your browser). One step per page, each with a prompt to copy.
 
 ## Quick start
 
 ```bash
-git clone <REPO_URL> my-miniapp && cd my-miniapp
+git clone https://github.com/vrnvrn/farcaster-miniapp-starter my-miniapp && cd my-miniapp
 npm install
 npm run dev        # http://localhost:3000
 ```
