@@ -1,7 +1,10 @@
 import { ImageResponse } from "next/og";
 import { config } from "@/lib/config";
 
-/** Draws a simple branded PNG from lib/config.ts. Replace with a static file in /public if you prefer. */
+/**
+ * Draws a simple branded PNG from lib/config.ts. Replace with a static file in /public if you prefer.
+ * The background fills the whole image: Farcaster wants an icon with no transparency.
+ */
 export function brandImage(width: number, height: number, opts: { withText: boolean }) {
   const logoSize = Math.round(Math.min(width, height) * (opts.withText ? 0.35 : 0.55));
   return new ImageResponse(
@@ -42,6 +45,6 @@ export function brandImage(width: number, height: number, opts: { withText: bool
         )}
       </div>
     ),
-    { width, height, headers: { "Cache-Control": "public, max-age=300" } },
+    { width, height, headers: { "Cache-Control": "public, immutable, no-transform, max-age=300" } },
   );
 }

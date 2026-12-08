@@ -15,8 +15,6 @@ export function GET() {
     name: config.name,
     iconUrl: images.icon,
     homeUrl: baseUrl(),
-    imageUrl: images.embed,
-    buttonTitle: config.buttonTitle,
     splashImageUrl: images.splash,
     splashBackgroundColor: config.backgroundColor,
     subtitle: config.subtitle,
@@ -26,8 +24,8 @@ export function GET() {
     tagline: config.tagline,
     ogTitle: config.name.slice(0, 30),
     ogDescription: config.description.slice(0, 100),
-    ogImageUrl: images.embed,
-    heroImageUrl: images.embed,
+    ogImageUrl: images.og,
+    heroImageUrl: images.og,
     // Keep test apps out of search. Remove when you want to be listed.
     noindex: true,
   };

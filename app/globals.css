@@ -1,15 +1,56 @@
 @import "tailwindcss";
 
+/*
+ * Farcaster look. Values match the Farcaster web client (light and dark).
+ * Use them in Tailwind as bg-(--fc-muted), text-(--fc-muted-fg), border-(--fc-border) and so on.
+ * The accent color (buttons) comes from lib/config.ts.
+ */
 :root {
-  color-scheme: dark;
+  --fc-bg: #ffffff;
+  --fc-fg: #121212;
+  --fc-muted: #f2f2f2;
+  --fc-muted-fg: #6a6a6a;
+  --fc-border: #e7e7e8;
+  --fc-primary: #7959ff;
+  --fc-brand-light: #f8f6ff;
+  --fc-destructive: #dc3412;
+  --fc-success: #009951;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fc-bg: #101010;
+    --fc-fg: #ffffff;
+    --fc-muted: #1e1e1e;
+    --fc-muted-fg: #a5a5a5;
+    --fc-border: #24292e;
+    --fc-primary: #866aff;
+    --fc-brand-light: #1b1429;
+    --fc-destructive: #e03e1a;
+    --fc-success: #28d02c;
+    color-scheme: dark;
+  }
 }
 
 html,
 body {
   margin: 0;
   min-height: 100dvh;
-  background: #0f0e17;
-  color: #fffffe;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--fc-bg);
+  color: var(--fc-fg);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  letter-spacing: -0.09px;
+  font-feature-settings: "calt" 0;
   -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font-weight: 600;
+  cursor: pointer;
 }

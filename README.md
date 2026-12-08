@@ -1,41 +1,34 @@
 # Farcaster Mini App Starter
 
-Build a Farcaster mini app in 60 minutes. It works out of the box: change one file, deploy, and share it in the feed.
+Build a Farcaster mini app in 60 minutes with a coding agent. It works out of the box: change one file, deploy, cast the link.
 
-## Start
+**Follow the tutorial:** open [`docs/index.html`](docs/index.html) in your browser (or the GitHub Pages link from your host). One step per page, each with a prompt to copy.
+
+## Quick start
 
 ```bash
-git clone <REPO_URL> my-app && cd my-app
+git clone <REPO_URL> my-miniapp && cd my-miniapp
 npm install
-npm run dev        # open http://localhost:3000
+npm run dev        # http://localhost:3000
 ```
 
-Then tell your coding agent: **"Read AGENTS.md. My idea is: …"**
+Then tell your agent: **"Read AGENTS.md. My idea is: [your idea]"**
 
 ## Ship it
 
 ```bash
-npx vercel --prod                          # gives you https://<name>.vercel.app
-npx vercel env add ANTHROPIC_API_KEY production   # only if you use the AI. Then redeploy.
+npx vercel --prod                                  # gives you https://<name>.vercel.app
+npm run check -- https://<name>.vercel.app         # checks it the way Farcaster does
 ```
 
-Post your `.vercel.app` link in a cast. It shows as a card with a button. Tap it to open your app.
+Post the link in a cast. It shows as a card with a button that opens your app.
 
 ## What to edit
 
 | File | What it is |
 | --- | --- |
 | `app/App.tsx` | Your app. Replace the demo. |
-| `lib/config.ts` | Name, colors, button text. Images update from it. |
-| `app/api/ai/route.ts` | The AI's instructions (optional). |
+| `lib/config.ts` | Name, colors, button text. The icon and share images follow it. |
+| `app/api/ai/route.ts` | The AI's instructions. Optional, needs `ANTHROPIC_API_KEY`. |
 
-## Today
-
-| Time | Do |
-| --- | --- |
-| 0–10 min | Clone, run, pick one small idea |
-| 10–50 min | Build it with your agent |
-| 50–60 min | Deploy and cast your link |
-| 60–90 min | Playtest each other's apps |
-
-Stuck? Run `npm run check` and read the Troubleshooting part of [AGENTS.md](AGENTS.md).
+You need Node.js 22, a free Vercel account and the Farcaster app. No secrets are in this repo: keys go in `.env.local` or in Vercel.

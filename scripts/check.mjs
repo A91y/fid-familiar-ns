@@ -43,22 +43,19 @@ const page = await get(target);
 let embedImage;
 if (page) {
   const html = await page.text();
-  for (const name of ["fc:miniapp", "fc:frame"]) {
-    const m = html.match(new RegExp(`<meta[^>]+name="${name}"[^>]+content="([^"]*)"`));
-    if (!m) {
-      (name === "fc:miniapp" ? bad : warn)(`no <meta name="${name}"> tag`);
-      continue;
-    }
-    let json;
+  const m = html.match(/<meta[^>]+name="fc:miniapp"[^>]+content="([^"]*)"/);
+  if (!m) bad('no <meta name="fc:miniapp"> tag on the home page');
+  else {
     try {
-      json = JSON.parse(unescape(m[1]));
+      const json = JSON.parse(unescape(m[1]));
+      report("fc:miniapp meta tag", miniAppEmbedNextSchema.safeParse(json));
+      if (json.button?.action?.type !== "launch_miniapp") warn('button.action.type should be "launch_miniapp"');
+      embedImage = json.imageUrl;
     } catch {
-      bad(`${name} content is not valid JSON`);
-      continue;
+      bad("fc:miniapp content is not valid JSON");
     }
-    report(`${name} meta tag`, miniAppEmbedNextSchema.safeParse(json));
-    embedImage ??= json.imageUrl;
   }
+  if (/name="fc:frame"/.test(html)) warn("fc:frame is legacy. New apps should only use fc:miniapp.");
 }
 
 // 2. Manifest
@@ -91,15 +88,28 @@ if (manifest) {
 
   // 3. Images
   console.log("\nImages");
-  const imgs = { iconUrl: app?.iconUrl, splashImageUrl: app?.splashImageUrl, embedImageUrl: embedImage };
-  for (const [label, url] of Object.entries(imgs)) {
+  // [label, url, check of [width, height] or null]
+  const imgs = [
+    ["iconUrl", app?.iconUrl, ([w, h]) => (w === 1024 && h === 1024 ? null : "must be 1024x1024")],
+    ["splashImageUrl", app?.splashImageUrl, ([w, h]) => (w === 200 && h === 200 ? null : "must be 200x200")],
+    ["embed imageUrl", embedImage, ([w, h]) => (Math.abs(w / h - 1.5) < 0.01 && w >= 600 ? null : "must be 3:2 and at least 600x400")],
+    ["heroImageUrl", app?.heroImageUrl, ([w, h]) => (Math.abs(w / h - 1.905) < 0.02 ? null : "should be 1200x630")],
+  ];
+  for (const [label, url, rule] of imgs) {
     if (!url) continue;
-    const local2 = url.replace(/^https?:\/\/[^/]+/, target); // fetch from the target even if URL says otherwise
-    const r = await get(local2);
+    const r = await get(url.replace(/^https?:\/\/[^/]+/, target)); // fetch from the target even if the URL says localhost
     if (!r) continue;
     const type = r.headers.get("content-type") ?? "";
-    if (r.ok && type.startsWith("image/")) ok(`${label} (${type})`);
-    else bad(`${label} ${url} returned HTTP ${r.status} ${type}`);
+    if (!r.ok || !type.startsWith("image/")) {
+      bad(`${label} ${url} returned HTTP ${r.status} ${type}`);
+      continue;
+    }
+    const buf = Buffer.from(await r.arrayBuffer());
+    const isPng = buf.subarray(1, 4).toString() === "PNG";
+    const size = isPng ? [buf.readUInt32BE(16), buf.readUInt32BE(20)] : null;
+    const problem = size && rule(size);
+    if (problem) bad(`${label} is ${size.join("x")}, ${problem}`);
+    else ok(`${label} (${type}${size ? `, ${size.join("x")}` : ""})`);
   }
 }
 

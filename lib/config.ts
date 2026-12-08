@@ -17,9 +17,12 @@ export const config = {
   logoText: "M",
   /** Short line under the name on the generated share image. */
   tagline: "Tap to play",
-  backgroundColor: "#0f0e17",
-  accentColor: "#8b5cf6",
-  textColor: "#fffffe",
+  /** Background of the generated images and the splash screen. */
+  backgroundColor: "#ffffff",
+  /** Main button and highlight color. #7959ff is the Farcaster violet. */
+  accentColor: "#7959ff",
+  /** Text color on the generated images. */
+  textColor: "#121212",
   primaryCategory: "social" as const, // games social finance utility productivity health-fitness news-media music shopping education developer-tools entertainment art-creativity
   tags: ["workshop", "starter"], // max 5, each max 20 chars, no spaces
 };
@@ -45,11 +48,12 @@ export function imageUrls() {
     icon: `${url}/images/icon.png`, // 1024x1024
     embed: `${url}/images/embed.png`, // 1200x800 (3:2), shown in the feed
     splash: `${url}/images/splash.png`, // 200x200, shown while loading
+    og: `${url}/images/og.png`, // 1200x630, app store hero and link previews
   };
 }
 
 /** The JSON that goes in the `fc:miniapp` meta tag. Makes a shared link render as a card with a button. */
-export function embed(actionType: "launch_miniapp" | "launch_frame" = "launch_miniapp") {
+export function embed() {
   const images = imageUrls();
   return {
     version: "1",
@@ -57,7 +61,7 @@ export function embed(actionType: "launch_miniapp" | "launch_frame" = "launch_mi
     button: {
       title: config.buttonTitle,
       action: {
-        type: actionType,
+        type: "launch_miniapp",
         name: config.name,
         url: baseUrl(),
         splashImageUrl: images.splash,

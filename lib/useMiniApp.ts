@@ -8,6 +8,9 @@ export type User = Context.UserContext;
 /** Used when the page is opened in a normal browser (local dev), so you can build without Farcaster. */
 const BROWSER_USER: User = { fid: 0, username: "browser", displayName: "Browser Tester" };
 
+// React runs effects twice in dev. ready() must only be sent once.
+let readySent = false;
+
 export type MiniApp = {
   /** false until the SDK has answered. Render a skeleton until then. */
   loaded: boolean;
@@ -36,7 +39,16 @@ export function useMiniApp(): MiniApp {
       }
       const context = await sdk.context;
       if (!cancelled) setState({ loaded: true, inMiniApp: true, user: context.user, context });
-      await sdk.actions.ready();
+      // Host safe areas win over env(): the host sheet already sits below the status bar.
+      const inset = context.client.safeAreaInsets;
+      if (inset) {
+        const root = document.documentElement.style;
+        for (const side of ["top", "bottom", "left", "right"] as const) root.setProperty(`--safe-${side}`, `${inset[side]}px`);
+      }
+      if (!readySent) {
+        readySent = true;
+        await sdk.actions.ready();
+      }
     })();
     return () => {
       cancelled = true;

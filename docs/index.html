@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a mini app</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%237959FF'/><path d='M9 9h14v14h-3v-6a4 4 0 0 0-8 0v6H9z' fill='white'/></svg>">
+<style>
+:root {
+  /* Farcaster web client colors (light). */
+  --bg: #ffffff;
+  --bg-hover: #f5f5f5;
+  --fg: #121212;
+  --muted: #6a6a6a;
+  --border: #e7e7e8;
+  --card: #ffffff;
+  --code-bg: #f2f2f2;
+  --brand: #7959ff;
+  --brand-fg: #ffffff;
+  --brand-soft: #f8f6ff;
+  --success: #009951;
+  --radius: 8px;
+  --font: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101010;
+    --bg-hover: #1e1e1e;
+    --fg: #ffffff;
+    --muted: #a5a5a5;
+    --border: #24292e;
+    --card: #101010;
+    --code-bg: #1e1e1e;
+    --brand: #866aff;
+    --brand-soft: #1b1429;
+    --success: #28d02c;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.45; letter-spacing: -0.09px; font-feature-settings: 'calt' 0; }
+a { color: var(--brand); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.shell { display: grid; grid-template-columns: 260px minmax(0, 620px) 320px; justify-content: center; min-height: 100vh; }
+
+/* Left nav */
+.nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 12px 12px 24px; border-right: 1px solid var(--border); }
+.logo { display: flex; align-items: center; gap: 10px; padding: 8px 10px 16px; font-weight: 700; font-size: 17px; color: var(--fg); }
+.logo svg { width: 28px; height: 28px; flex: none; }
+.nav ol { list-style: none; margin: 0; padding: 0; }
+.nav li button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 10px; border: 0; border-radius: var(--radius); background: transparent; color: var(--fg); text-align: left; font-size: 15px; }
+.nav li button:hover { background: var(--bg-hover); }
+.nav li button[aria-current="step"] { font-weight: 700; background: var(--bg-hover); }
+.dot { width: 22px; height: 22px; flex: none; border-radius: 999px; border: 1.5px solid var(--border); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+.done .dot { background: var(--brand); border-color: var(--brand); color: var(--brand-fg); }
+[aria-current="step"] .dot { border-color: var(--brand); color: var(--brand); }
+.done [aria-current="step"] .dot { color: var(--brand-fg); }
+.opt { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 400; }
+.cta { display: block; width: 100%; margin-top: 16px; padding: 10px 16px; border: 0; border-radius: 999px; background: var(--brand); color: var(--brand-fg); font-weight: 600; }
+
+/* Center feed */
+.feed { border-right: 1px solid var(--border); min-width: 0; }
+.topbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 0 16px; height: 53px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+.topbar h1 { margin: 0; font-size: 17px; font-weight: 700; }
+.topbar .count { margin-left: auto; color: var(--muted); font-size: 13px; }
+.progress { height: 2px; background: var(--border); }
+.progress > div { height: 100%; background: var(--brand); transition: width .2s; }
+
+.cast { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.cast.reply { border-bottom: 0; padding-bottom: 4px; }
+.avatar { width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 16px; background: var(--brand); }
+.avatar.agent { background: #d97757; }
+.avatar.you { background: #3f8f6b; }
+.thread-line { position: relative; }
+.thread-line::after { content: ""; position: absolute; left: 19px; top: 44px; bottom: -14px; width: 2px; background: var(--border); }
+.meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font-size: 15px; }
+.meta b { font-weight: 600; }
+.cast h2 { letter-spacing: -0.3px; }
+.meta span { color: var(--muted); }
+.badge { display: inline-block; margin-left: 2px; padding: 0 6px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 600; }
+.cast h2 { margin: 4px 0 6px; font-size: 20px; line-height: 1.25; }
+.cast p { margin: 0 0 8px; }
+.cast ul { margin: 4px 0 8px; padding-left: 20px; }
+.cast li { margin: 2px 0; }
+
+.box { position: relative; margin: 8px 0 6px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--card); }
+.box header { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 13px; font-weight: 600; }
+.box pre { margin: 0; padding: 12px; white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 13.5px; background: var(--code-bg); }
+.box.prompt pre { font-family: var(--font); font-size: 15px; background: transparent; }
+.fill { background: var(--brand-soft); color: var(--brand); border-radius: 4px; padding: 0 3px; font-weight: 600; }
+.copy { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--fg); font-size: 13px; font-weight: 600; }
+.copy:hover { background: var(--bg-hover); }
+.copy.ok { border-color: var(--success); color: var(--success); }
+.copy svg { width: 14px; height: 14px; }
+
+.actions { display: flex; gap: 28px; margin-top: 6px; color: var(--muted); font-size: 13px; }
+.actions span { display: inline-flex; align-items: center; gap: 6px; }
+.actions svg { width: 17px; height: 17px; }
+
+.check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 4px; padding: 12px; border-radius: 12px; background: var(--brand-soft); }
+.check input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--brand); flex: none; }
+.check label { cursor: pointer; }
+.help { margin: 8px 0 0; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 12px; color: var(--muted); font-size: 14px; }
+
+.links { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.links a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--brand); color: var(--brand-fg); font-weight: 600; font-size: 14px; }
+.links a:hover { text-decoration: none; filter: brightness(1.08); }
+
+.field { display: flex; gap: 8px; margin: 8px 0; }
+.field input, .side input { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--fg); font: inherit; }
+
+.pager { display: flex; justify-content: space-between; gap: 12px; padding: 16px; }
+.pager button { padding: 10px 20px; border-radius: 999px; font-weight: 600; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
+.pager button.next { border-color: var(--brand); background: var(--brand); color: var(--brand-fg); }
+.pager button:disabled { visibility: hidden; }
+.keys { padding: 0 16px 24px; color: var(--muted); font-size: 12px; text-align: center; }
+
+/* Right column */
+.side { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 12px 16px; }
+.panel { margin-bottom: 16px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.panel h3 { margin: 0 0 8px; font-size: 15px; }
+.panel p { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+.ring { display: flex; align-items: center; gap: 12px; }
+.ring svg { width: 52px; height: 52px; transform: rotate(-90deg); }
+.ring b { font-size: 20px; }
+.small { font-size: 13px; color: var(--muted); }
+.timeline { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.timeline li { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.timeline li:last-child { border-bottom: 0; }
+.timeline span { color: var(--muted); }
+
+/* Mobile */
+.mobile-bar { display: none; }
+@media (max-width: 1100px) { .shell { grid-template-columns: 240px minmax(0, 620px); } .side { display: none; } }
+@media (max-width: 760px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .nav { display: none; position: fixed; inset: 0; z-index: 10; height: auto; background: var(--bg); }
+  .nav.open { display: block; }
+  .feed { border-right: 0; }
+  .mobile-bar { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 999px; background: var(--bg-hover); color: var(--fg); }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="nav" id="nav" aria-label="Steps">
+    <div class="logo">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--brand)"/><path d="M9 9h14v14h-3v-6a4 4 0 0 0-8 0v6H9z" fill="#fff"/></svg>
+      Mini App Workshop
+    </div>
+    <ol id="steps"></ol>
+    <button class="cta" id="copy-all" type="button">Copy all prompts</button>
+  </nav>
+
+  <main class="feed">
+    <div class="topbar">
+      <button class="mobile-bar" id="menu" type="button" aria-label="Open steps">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <h1 id="topbar-title">Build a mini app</h1>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="progress"><div id="bar"></div></div>
+    <article id="page" aria-live="polite"></article>
+    <div class="pager">
+      <button type="button" id="prev">Back</button>
+      <button type="button" id="next" class="next">Next</button>
+    </div>
+    <div class="keys">Tip: use the left and right arrow keys to move between steps.</div>
+  </main>
+
+  <aside class="side" aria-label="Workshop info">
+    <div class="panel">
+      <h3>Your progress</h3>
+      <div class="ring">
+        <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--border)" stroke-width="4"/><circle id="ring" cx="18" cy="18" r="15.5" fill="none" stroke="var(--brand)" stroke-width="4" stroke-linecap="round" stroke-dasharray="97.4" stroke-dashoffset="97.4"/></svg>
+        <div><b id="ring-text">0</b><div class="small">steps checked</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Your app URL</h3>
+      <p>Paste it after you deploy. The prompts and links use it.</p>
+      <input id="app-url" type="url" placeholder="https://my-app.vercel.app" autocomplete="off">
+    </div>
+    <div class="panel">
+      <h3>The hour</h3>
+      <ul class="timeline">
+        <li>Set up and pick an idea <span>0 to 10 min</span></li>
+        <li>Build with your agent <span>10 to 50 min</span></li>
+        <li>Deploy and cast <span>50 to 60 min</span></li>
+        <li>Playtest <span>60 to 90 min</span></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Stuck?</h3>
+      <p>Ask your agent: "Run npm run check, read the Troubleshooting part of AGENTS.md and fix the problem."</p>
+    </div>
+  </aside>
+</div>
+
+<script src="steps.js"></script>
+<script>
+// The public URL of the starter repo. Change it in one place.
+const REPO_URL = "https://github.com/OWNER/farcaster-miniapp-starter";
+
+const steps = window.STEPS;
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem("mw:" + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("mw:" + k, JSON.stringify(v)); } catch {} },
+};
+let done = store.get("done", {});
+let appUrl = store.get("appUrl", "");
+
+const icons = {
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+  reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
+  recast: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>',
+  like: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+  ext: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>',
+};
+
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+function fill(s) {
+  return s.replaceAll("{REPO}", REPO_URL).replaceAll("https://YOUR-APP.vercel.app", appUrl || "https://YOUR-APP.vercel.app").replaceAll("<my production URL>", appUrl || "<my production URL>");
+}
+// Highlight [BLANKS] the person must fill in.
+function mark(s) { return esc(s).replace(/\[([^\]]+)\]/g, '<span class="fill">[$1]</span>'); }
+
+function current() {
+  const i = steps.findIndex((s) => "#" + s.id === location.hash);
+  return i < 0 ? 0 : i;
+}
+
+function copyButton(text, label = "Copy") {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "copy";
+  b.innerHTML = icons.copy + "<span>" + label + "</span>";
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(text); } catch {
+      const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove();
+    }
+    b.classList.add("ok"); b.querySelector("span").textContent = "Copied";
+    setTimeout(() => { b.classList.remove("ok"); b.querySelector("span").textContent = label; }, 1500);
+  };
+  return b;
+}
+
+function box(kind, title, text, html) {
+  const el = document.createElement("div");
+  el.className = "box " + kind;
+  el.innerHTML = "<header><span>" + title + "</span></header><pre>" + html + "</pre>";
+  el.querySelector("header").append(copyButton(text));
+  return el;
+}
+
+function castHead(name, handle, avatarClass, letter, badge) {
+  return '<div class="avatar ' + avatarClass + '" aria-hidden="true">' + letter + '</div><div class="body"><div class="meta"><b>' + name + "</b>" + (badge ? '<span class="badge">' + badge + "</span>" : "") + "<span>@" + handle + "</span></div>";
+}
+
+function render() {
+  const i = current();
+  const s = steps[i];
+  document.title = s.title + " | Mini App Workshop";
+  $("topbar-title").textContent = s.nav;
+  $("count").textContent = "Step " + (i + 1) + " of " + steps.length;
+  $("bar").style.width = ((i + 1) / steps.length) * 100 + "%";
+
+  // Nav
+  $("steps").innerHTML = "";
+  steps.forEach((st, j) => {
+    const li = document.createElement("li");
+    if (done[st.id]) li.className = "done";
+    const b = document.createElement("button");
+    b.type = "button";
+    if (j === i) b.setAttribute("aria-current", "step");
+    b.innerHTML = '<span class="dot">' + (done[st.id] ? "&#10003;" : j + 1) + "</span><span>" + esc(st.nav) + "</span>" + (st.optional ? '<span class="opt">optional</span>' : "");
+    b.onclick = () => { location.hash = st.id; $("nav").classList.remove("open"); };
+    li.append(b);
+    $("steps").append(li);
+  });
+
+  // Page: a host cast, then replies (agent prompt, commands, check).
+  const page = $("page");
+  page.innerHTML = "";
+  const hasReplies = s.prompt || s.commands || s.previewTool;
+
+  const host = document.createElement("div");
+  host.className = "cast" + (hasReplies ? " reply thread-line" : "");
+  let html = castHead("Workshop", "miniapp-workshop", "", "W", "Step " + (i + 1));
+  html += "<h2>" + esc(s.title) + "</h2>";
+  for (const p of s.body || []) html += "<p>" + esc(p) + "</p>";
+  if (s.checklist) html += "<ul>" + s.checklist.map((c) => "<li>" + esc(c) + "</li>").join("") + "</ul>";
+  if (s.links) html += '<div class="links">' + s.links.map((l) => '<a href="' + esc(l.href) + '" target="_blank" rel="noopener">' + esc(l.label) + icons.ext + "</a>").join("") + "</div>";
+  html += '<div class="actions"><span>' + icons.reply + " Reply</span><span>" + icons.recast + " Recast</span><span>" + icons.like + " Like</span></div></div>";
+  host.innerHTML = html;
+  page.append(host);
+
+  if (s.prompt) {
+    const c = document.createElement("div");
+    c.className = "cast" + (s.commands || s.previewTool ? " reply thread-line" : "");
+    c.innerHTML = castHead("Your agent", "paste-this", "agent", "A") + '<p class="small">Copy this prompt into your coding agent. Fill in the purple parts first.</p></div>';
+    const text = fill(s.prompt);
+    c.querySelector(".body").append(box("prompt", "Prompt", text, mark(text)));
+    page.append(c);
+  }
+
+  if (s.commands) {
+    const c = document.createElement("div");
+    c.className = "cast" + (s.previewTool ? " reply thread-line" : "");
+    c.innerHTML = castHead("Terminal", "or-run-it-yourself", "you", "$") + '<p class="small">Prefer to type it yourself? Run these in a terminal.</p></div>';
+    const text = s.commands.map(fill).join("\n");
+    c.querySelector(".body").append(box("cmd", "Terminal", text, esc(text)));
+    page.append(c);
+  }
+
+  if (s.previewTool) {
+    const c = document.createElement("div");
+    c.className = "cast";
+    c.innerHTML = castHead("Preview tool", "farcaster-dev-tools", "", "P") +
+      '<div class="field"><input id="preview-url" type="url" placeholder="https://my-app.vercel.app" value="' + esc(appUrl) + '" aria-label="Your app URL"></div>' +
+      '<div class="links"><a id="preview-link" target="_blank" rel="noopener" href="#">Open in Farcaster preview' + icons.ext + "</a></div></div>";
+    page.append(c);
+    const input = c.querySelector("#preview-url");
+    const link = c.querySelector("#preview-link");
+    const update = () => {
+      const u = input.value.trim();
+      link.href = "https://farcaster.xyz/~/developers/mini-apps/preview?url=" + encodeURIComponent(u || "https://example.com");
+      if (u) { appUrl = u; store.set("appUrl", u); $("app-url").value = u; }
+    };
+    input.oninput = update;
+    update();
+  }
+
+  // Check + help close the thread, like the last reply.
+  const end = document.createElement("div");
+  end.className = "cast";
+  end.style.gridTemplateColumns = "minmax(0, 1fr)";
+  let endHtml = "";
+  if (s.check) endHtml += '<div class="check"><input type="checkbox" id="chk"' + (done[s.id] ? " checked" : "") + '><label for="chk"><b>Check:</b> ' + esc(s.check) + "</label></div>";
+  if (s.help) endHtml += '<p class="help">' + esc(s.help) + "</p>";
+  end.innerHTML = endHtml;
+  if (endHtml) page.append(end);
+  const chk = $("chk");
+  if (chk) chk.onchange = () => { done[s.id] = chk.checked; store.set("done", done); render(); };
+
+  $("prev").disabled = i === 0;
+  $("next").textContent = i === steps.length - 1 ? "Done" : "Next";
+  $("next").disabled = i === steps.length - 1;
+
+  // Progress ring
+  const total = steps.filter((st) => st.check).length;
+  const n = steps.filter((st) => st.check && done[st.id]).length;
+  $("ring").setAttribute("stroke-dashoffset", String(97.4 * (1 - n / total)));
+  $("ring-text").textContent = n + " / " + total;
+}
+
+$("prev").onclick = () => { const i = current(); if (i > 0) location.hash = steps[i - 1].id; };
+$("next").onclick = () => { const i = current(); if (i < steps.length - 1) location.hash = steps[i + 1].id; };
+$("menu").onclick = () => $("nav").classList.toggle("open");
+$("app-url").value = appUrl;
+$("app-url").oninput = (e) => { appUrl = e.target.value.trim(); store.set("appUrl", appUrl); render(); };
+$("copy-all").onclick = async (e) => {
+  const all = steps.filter((s) => s.prompt).map((s, k) => (k + 1) + ". " + s.nav + "\n" + fill(s.prompt)).join("\n\n");
+  await navigator.clipboard.writeText(all).catch(() => {});
+  e.target.textContent = "Copied"; setTimeout(() => (e.target.textContent = "Copy all prompts"), 1500);
+};
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea")) return;
+  if (e.key === "ArrowRight") $("next").click();
+  if (e.key === "ArrowLeft") $("prev").click();
+});
+window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
+render();
+</script>
+</body>
+</html>
