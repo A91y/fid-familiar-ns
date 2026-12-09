@@ -267,7 +267,7 @@ function SummonCircle({ fid, spinning, onSummon }: { fid: number; spinning: bool
           {ELEMENTS.map((e, i) => {
             const a = (i / ELEMENTS.length) * Math.PI * 2 - Math.PI / 2;
             return (
-              <text key={e.name} x={100 + 87 * Math.cos(a)} y={100 + 87 * Math.sin(a)} fontSize="11" textAnchor="middle" dominantBaseline="central">
+              <text key={e.name} x={100 + 87 * Math.cos(a)} y={100 + 87 * Math.sin(a)} fontSize="16" textAnchor="middle" dominantBaseline="central">
                 {e.emoji}
               </text>
             );
@@ -277,7 +277,7 @@ function SummonCircle({ fid, spinning, onSummon }: { fid: number; spinning: bool
         </svg>
         <div className="relative text-center">
           <div className="text-xs tracking-[0.3em] text-(--fc-muted-fg)">FID</div>
-          <div className="text-4xl font-bold text-(--fc-gold)">{fmt(fid)}</div>
+          <div className={`font-bold text-(--fc-gold) ${fmt(fid).length > 7 ? "text-3xl" : "text-4xl"}`}>{fmt(fid)}</div>
         </div>
       </div>
       <p className="text-center text-(--fc-muted-fg)">

@@ -155,8 +155,10 @@ export function fallbackPersona(f: Familiar): Persona {
     Mystic: "Knows your next cast. Is not impressed.",
     Chaos: "Nobody knows what it wants, including itself.",
   };
+  const head = ["Grum", "Zib", "Mor", "Flim", "Quo", "Bram", "Skit", "Vel", "Nub", "Ozz", "Pip", "Thra"];
+  const tail = ["wick", "bo", "ble", "snout", "gloom", "fizz", "pock", "ter", "dle", "mire", "zap", "nook"];
   return {
-    name: `the ${f.element.name} ${f.species.name}`,
+    name: head[f.fid % head.length] + tail[Math.floor(f.fid / head.length) % tail.length],
     quirk: quirks[f.cls],
     weakness: `anything ${f.weakVs}`,
   };
