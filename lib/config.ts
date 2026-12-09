@@ -9,22 +9,22 @@
  * - colors: hex like #RRGGBB
  */
 export const config = {
-  name: "My Mini App",
-  subtitle: "Built in 60 minutes",
-  description: "A Farcaster mini app built in a one hour workshop.",
-  buttonTitle: "Open app",
+  name: "FID Familiar",
+  subtitle: "What lives in your number",
+  description: "Every Farcaster ID hides a creature. Summon yours, see its type, tier and stats, then duel a friend's number and cast the result.",
+  buttonTitle: "Summon",
   /** Shown big on the generated icon / embed / splash images. Keep it to 1-2 characters. */
-  logoText: "M",
+  logoText: "FF",
   /** Short line under the name on the generated share image. */
-  tagline: "Tap to play",
+  tagline: "Tap to summon your familiar",
   /** Background of the generated images and the splash screen. */
-  backgroundColor: "#ffffff",
+  backgroundColor: "#140f2e",
   /** Main button and highlight color. #7959ff is the Farcaster violet. */
   accentColor: "#7959ff",
   /** Text color on the generated images. */
-  textColor: "#121212",
-  primaryCategory: "social" as const, // games social finance utility productivity health-fitness news-media music shopping education developer-tools entertainment art-creativity
-  tags: ["workshop", "starter"], // max 5, each max 20 chars, no spaces
+  textColor: "#f2d27a",
+  primaryCategory: "games" as const, // games social finance utility productivity health-fitness news-media music shopping education developer-tools entertainment art-creativity
+  tags: ["game", "fid", "creatures", "duel", "ai"], // max 5, each max 20 chars, no spaces
 };
 
 /**
