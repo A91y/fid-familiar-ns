@@ -185,3 +185,12 @@ export function duel(a: Familiar, b: Familiar): DuelResult {
     winner,
   };
 }
+
+/** Accepts only a well-formed persona with trimmed, length-capped strings. */
+export function sanitizePersona(v: unknown): Persona | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const clean = (x: unknown, max: number) => (typeof x === "string" ? x.replace(/\s+/g, " ").trim().slice(0, max) : "");
+  const persona = { name: clean(o.name, 32), quirk: clean(o.quirk, 140), weakness: clean(o.weakness, 40) };
+  return persona.name && persona.quirk && persona.weakness ? persona : null;
+}

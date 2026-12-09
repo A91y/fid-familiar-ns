@@ -1,5 +1,5 @@
 import { getFid } from "@/lib/auth";
-import { cacheGet, cacheSet, overLimit } from "@/lib/limits";
+import { cacheGet, cacheSet, existing, overLimit } from "@/lib/limits";
 
 /**
  * GET /api/friends                  -> { users: Friend[] }  people the caller follows
@@ -15,7 +15,14 @@ const LIMIT_PER_10_MIN = 40;
 // Local dev (npm run dev) has no Farcaster sign-in, so it takes ?fid= instead.
 const REQUIRE_SIGN_IN = process.env.VERCEL_ENV === "production";
 
-export type Friend = { fid: number; username: string; displayName: string; pfpUrl: string | null };
+export type Friend = { fid: number; username: string; displayName: string; pfpUrl: string | null; summoned?: boolean };
+
+/** Marks who has summoned a familiar, summoned first. Read fresh, never from the following cache. */
+async function withSummoned(users: Friend[]): Promise<Friend[]> {
+  const flags = await existing(users.map((u) => `persona:${u.fid}`));
+  const marked = users.map((u, i) => ({ ...u, summoned: flags[i] }));
+  return [...marked.filter((u) => u.summoned), ...marked.filter((u) => !u.summoned)];
+}
 
 type ApiUser = { fid: number; username?: string; displayName?: string; pfp?: { url?: string } };
 
@@ -66,14 +73,15 @@ export async function GET(req: Request) {
     if (username) {
       if (!/^[a-z0-9][a-z0-9.-]{0,40}$/.test(username)) return Response.json({ users: [] });
       const friend = await byUsername(username);
-      return Response.json({ users: friend ? [friend] : [] });
+      return Response.json({ users: await withSummoned(friend ? [friend] : []) });
     }
     const cacheKey = `following:${fid}`;
-    const cached = await cacheGet<Friend[]>(cacheKey);
-    if (cached) return Response.json({ users: cached });
-    const users = await following(fid);
-    if (users.length) await cacheSet(cacheKey, users, CACHE_SEC);
-    return Response.json({ users });
+    let users = await cacheGet<Friend[]>(cacheKey);
+    if (!users) {
+      users = await following(fid);
+      if (users.length) await cacheSet(cacheKey, users, CACHE_SEC);
+    }
+    return Response.json({ users: await withSummoned(users) });
   } catch {
     return Response.json({ error: "Could not reach Farcaster. Try again." }, { status: 502 });
   }

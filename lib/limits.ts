@@ -44,6 +44,29 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
   }
 }
 
+/** Which of `keys` hold a value, in order. All false when Redis is not configured. */
+export async function existing(keys: string[]): Promise<boolean[]> {
+  if (!redis || keys.length === 0) return keys.map(() => false);
+  try {
+    const values = await redis.mget<unknown[]>(...keys);
+    return values.map((v) => v !== null);
+  } catch {
+    return keys.map(() => false);
+  }
+}
+
+/** Writes `value` only if `key` is empty, with no expiry. Returns whatever is stored afterwards. */
+export async function storeOnce<T>(key: string, value: T): Promise<T> {
+  if (!redis) return value;
+  try {
+    const written = await redis.set(key, value, { nx: true });
+    if (written) return value;
+    return (await redis.get<T>(key)) ?? value;
+  } catch {
+    return value;
+  }
+}
+
 export async function cacheSet(key: string, value: unknown, ttlSec: number): Promise<void> {
   if (!redis) return;
   try {

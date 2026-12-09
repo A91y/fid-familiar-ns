@@ -8,6 +8,7 @@ import {
   duel,
   fallbackPersona,
   isValidFid,
+  sanitizePersona,
   summon,
   title,
   type DuelResult,
@@ -57,33 +58,41 @@ const personaKey = (fid: number) => `fid-familiar:persona:${fid}`;
 function cachedPersona(fid: number): Persona | null {
   try {
     const raw = localStorage.getItem(personaKey(fid));
-    return raw ? (JSON.parse(raw) as Persona) : null;
+    return raw ? sanitizePersona(JSON.parse(raw)) : null;
   } catch {
     return null;
   }
 }
 
-/** Personas are cached per device so a card keeps its name between visits. */
+function savePersona(fid: number, persona: Persona) {
+  try {
+    localStorage.setItem(personaKey(fid), JSON.stringify(persona));
+  } catch {}
+}
+
+/** Reads a persona saved on the server (from any device) without generating one. */
+async function savedPersona(fid: number): Promise<Persona | null> {
+  const local = cachedPersona(fid);
+  if (local) return local;
+  const remote = sanitizePersona(await withTimeout(askAI({ task: "familiar", fid, peek: true }), AI_TIMEOUT_MS));
+  if (remote) savePersona(fid, remote);
+  return remote;
+}
+
+/** This device first, then the server, which generates a persona only for a never-summoned FID. */
 async function getPersona(f: Familiar, owner: string): Promise<Persona> {
   const cached = cachedPersona(f.fid);
   if (cached) return cached;
-  const data = await withTimeout(
-    askAI({ task: "familiar", fid: f.fid, owner }),
-    AI_TIMEOUT_MS,
-  );
-  const fallback = fallbackPersona(f);
-  const name = cleanText(data?.name, 32);
-  const persona: Persona = {
-    name: name ?? fallback.name,
-    quirk: cleanText(data?.quirk, 140) ?? fallback.quirk,
-    weakness: cleanText(data?.weakness, 40) ?? fallback.weakness,
-  };
-  if (name) {
-    try {
-      localStorage.setItem(personaKey(f.fid), JSON.stringify(persona));
-    } catch {}
-  }
+  const persona = sanitizePersona(await withTimeout(askAI({ task: "familiar", fid: f.fid, owner }), AI_TIMEOUT_MS));
+  if (!persona) return fallbackPersona(f);
+  savePersona(f.fid, persona);
   return persona;
+}
+
+/** In a browser (local dev) the route has no sign-in, so it gets the preview FID. */
+function friendsUrl(fid: number, inMiniApp: boolean, params = "") {
+  const parts = [params, inMiniApp ? "" : `fid=${fid}`].filter(Boolean).join("&");
+  return `/api/friends${parts ? `?${parts}` : ""}`;
 }
 
 const elementEmoji = (name: ElementName) => ELEMENTS.find((e) => e.name === name)!.emoji;
@@ -121,6 +130,49 @@ export default function App() {
   const [dueling, setDueling] = useState(false);
   const [duelState, setDuelState] = useState<DuelState | null>(null);
   const [duelError, setDuelError] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(true);
+
+  const previewParam = loaded && DEV_PREVIEW && !inMiniApp ? Number(new URLSearchParams(window.location.search).get("fid")) : NaN;
+  const activeFid = inMiniApp ? verified.fid : isValidFid(previewParam) ? previewParam : undefined;
+
+  // A familiar summoned before, on this device or any other, opens straight to its card.
+  useEffect(() => {
+    if (!activeFid) return;
+    let cancelled = false;
+    (async () => {
+      const saved = await savedPersona(activeFid);
+      if (cancelled) return;
+      if (saved) {
+        setPersona(saved);
+        setPhase("revealed");
+      }
+      setRestoring(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeFid]);
+
+  const loadFriends = useCallback(async () => {
+    if (!activeFid) return;
+    setFriendsLoading(true);
+    try {
+      const res = await authFetch(friendsUrl(activeFid, inMiniApp));
+      const data = (await res.json()) as { users?: Friend[]; error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Could not load who you follow.");
+      setFriends((data.users ?? []).filter((f) => f.fid !== activeFid));
+      setDuelError(null);
+    } catch (e) {
+      setFriends([]);
+      setDuelError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setFriendsLoading(false);
+    }
+  }, [activeFid, inMiniApp]);
+
+  useEffect(() => {
+    if (phase === "revealed" && friends === null) loadFriends();
+  }, [phase, friends, loadFriends]);
 
   if (!loaded) return <main className="min-h-dvh" />;
 
@@ -142,9 +194,8 @@ export default function App() {
     );
   }
 
-  const previewFid = DEV_PREVIEW && !inMiniApp ? Number(new URLSearchParams(window.location.search).get("fid")) : NaN;
-  if (!inMiniApp && !isValidFid(previewFid)) return <OpenInFarcaster />;
-  const fid = inMiniApp ? verified.fid! : previewFid;
+  if (!activeFid) return <OpenInFarcaster />;
+  const fid = activeFid;
   const owner = user.username ?? `fid ${fid}`;
   const familiar = summon(fid);
 
@@ -156,30 +207,6 @@ export default function App() {
     setPersona(p);
     setPhase("revealed");
     sdk.haptics.notificationOccurred("success").catch(() => {});
-    loadFriends();
-  }
-
-  /** In a browser (local dev) the route has no sign-in, so it gets the preview FID. */
-  function friendsUrl(params = "") {
-    const parts = [params, inMiniApp ? "" : `fid=${fid}`].filter(Boolean).join("&");
-    return `/api/friends${parts ? `?${parts}` : ""}`;
-  }
-
-  async function loadFriends() {
-    if (friendsLoading) return;
-    setFriendsLoading(true);
-    try {
-      const res = await authFetch(friendsUrl());
-      const data = (await res.json()) as { users?: Friend[]; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Could not load who you follow.");
-      setFriends((data.users ?? []).filter((f) => f.fid !== fid));
-      setDuelError(null);
-    } catch (e) {
-      setFriends([]);
-      setDuelError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setFriendsLoading(false);
-    }
   }
 
   async function findByUsername() {
@@ -188,7 +215,7 @@ export default function App() {
     tap();
     setDuelError(null);
     try {
-      const res = await authFetch(friendsUrl(`username=${encodeURIComponent(name)}`));
+      const res = await authFetch(friendsUrl(fid, inMiniApp, `username=${encodeURIComponent(name)}`));
       const data = (await res.json()) as { users?: Friend[]; error?: string };
       if (!res.ok) throw new Error(data.error ?? "Lookup failed.");
       const found = data.users?.[0];
@@ -202,20 +229,18 @@ export default function App() {
   async function onDuel(target: Friend) {
     if (target.fid === fid) return setDuelError("That is you. Pick a rival.");
     if (!persona || dueling) return;
+    if (!target.summoned) return invite(target);
     tap();
     setDuelError(null);
     setDueling(true);
     const rival = summon(target.fid);
-    const theirs = await getPersona(rival, target.username);
+    const theirs = await savedPersona(rival.fid);
+    if (!theirs) {
+      setDueling(false);
+      return invite(target);
+    }
     const result = duel(familiar, rival);
-    const data = await withTimeout(
-      askAI({
-        task: "duel",
-        a: { fid: familiar.fid, name: persona.name },
-        b: { fid: rival.fid, name: theirs.name },
-      }),
-      AI_TIMEOUT_MS,
-    );
+    const data = await withTimeout(askAI({ task: "duel", a: { fid: familiar.fid }, b: { fid: rival.fid } }), AI_TIMEOUT_MS);
     const winnerName = result.winner === "a" ? persona.name : theirs.name;
     const line =
       cleanText(data?.line, 200) ??
@@ -225,6 +250,13 @@ export default function App() {
     setDuelState({ result, mine: persona, theirs, rival: target, line });
     setDueling(false);
     sdk.haptics.notificationOccurred(result.winner === "a" ? "success" : "warning").catch(() => {});
+  }
+
+  /** A friend who never summoned stays a mystery: nobody sees their familiar until they open the app. */
+  function invite(target: Friend) {
+    tap();
+    setDuelError(`@${target.username} has not summoned a familiar yet. Cast them an invite.`);
+    share(`@${target.username} your familiar is still a mystery. Summon it and duel me.`);
   }
 
   function shareCard() {
@@ -274,7 +306,7 @@ export default function App() {
       </header>
 
       {phase !== "revealed" || !persona ? (
-        <SummonCircle fid={fid} spinning={phase === "summoning"} onSummon={onSummon} />
+        <SummonCircle fid={fid} spinning={phase === "summoning" || restoring} onSummon={onSummon} />
       ) : (
         <>
           <div className="reveal">
@@ -558,9 +590,16 @@ function FriendList({
                 <span className="block truncate text-sm font-semibold">{f.displayName}</span>
                 <span className="block truncate text-xs text-(--fc-muted-fg)">@{f.username}</span>
               </span>
-              <span className="shrink-0 text-xs font-semibold" style={{ color: fam.tier.color }}>
-                {fam.element.emoji} {fam.tier.name}
-              </span>
+              {f.summoned ? (
+                <span className="shrink-0 text-xs font-semibold" style={{ color: fam.tier.color }}>
+                  {fam.element.emoji} {fam.tier.name}
+                </span>
+              ) : (
+                <span className="shrink-0 text-right text-xs font-semibold text-(--fc-muted-fg)">
+                  ❔ Mystery
+                  <span className="block text-[10px] font-normal">Tap to invite</span>
+                </span>
+              )}
             </button>
           </li>
         );
