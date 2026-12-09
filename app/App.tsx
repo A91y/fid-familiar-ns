@@ -32,6 +32,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Sends one JSON task to /api/ai and returns the JSON object the model replied with, or null. */
+const FARCASTER_DM_URL = "https://farcaster.xyz/~/inbox/create";
 const AI_NOTICE_EVENT = "fid-familiar:ai-notice";
 const AI_DOWN = "AI is busy right now (the API key is being overused), so this one is a classic.";
 const NOTICE_MS = 6000;
@@ -147,6 +148,7 @@ export default function App() {
   const [duelState, setDuelState] = useState<DuelState | null>(null);
   const [duelError, setDuelError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(true);
+  const [inviting, setInviting] = useState<Friend | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -265,6 +267,7 @@ export default function App() {
   async function onDuel(target: Friend) {
     if (target.fid === fid) return setDuelError("That is you. Pick a rival.");
     if (!persona || dueling) return;
+    setInviting(null);
     if (!target.summoned) return invite(target);
     tap();
     setDuelError(null);
@@ -291,8 +294,25 @@ export default function App() {
   /** A friend who never summoned stays a mystery: nobody sees their familiar until they open the app. */
   function invite(target: Friend) {
     tap();
-    setDuelError(`@${target.username} has not summoned a familiar yet. Cast them an invite.`);
-    share(`@${target.username} your familiar is still a mystery. Summon it and duel me.`);
+    setDuelError(null);
+    setDuelState(null);
+    setInviting(target);
+  }
+
+  function challengePublicly(target: Friend) {
+    tap();
+    setInviting(null);
+    share(`@${target.username} your familiar is still a mystery 👀\nSummon it and come duel mine ⚔️`, `/f/${fid}`);
+  }
+
+  /** Opens a direct cast to them with the invite filled in. */
+  function inviteByDm(target: Friend) {
+    tap();
+    setInviting(null);
+    const text = `Your familiar is still a mystery. Summon it and duel mine: ${window.location.origin}/f/${fid}`;
+    const url = `${FARCASTER_DM_URL}/${target.fid}?text=${encodeURIComponent(text)}`;
+    if (inMiniApp) sdk.actions.openUrl(url).catch(() => {});
+    else window.open(url, "_blank", "noopener");
   }
 
   /** Admin only: forgets this FID's familiar here and on the server, so the next summon is fresh. */
@@ -402,6 +422,37 @@ export default function App() {
               </form>
               {duelError && (
                 <p className="rounded-2xl border border-(--fc-destructive)/40 bg-(--fc-destructive)/10 px-3 py-2 text-sm text-(--fc-destructive)">{duelError}</p>
+              )}
+              {inviting && (
+                <div className="reveal flex flex-col gap-3 rounded-2xl border border-dashed border-(--fc-gold)/50 bg-(--fc-gold)/5 p-4">
+                  <div className="flex items-center gap-3">
+                    {inviting.pfpUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={inviting.pfpUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+                    ) : (
+                      <div className="h-10 w-10 shrink-0 rounded-full bg-(--fc-border)" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">@{inviting.username} is still a mystery ❔</p>
+                      <p className="text-xs text-(--fc-muted-fg)">They have not summoned yet. Call them out:</p>
+                    </div>
+                    <button className="press h-11 w-11 shrink-0 rounded-full text-lg text-(--fc-muted-fg)" aria-label="Close" onClick={() => setInviting(null)}>
+                      ×
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      className="btn-primary press h-12 rounded-full text-sm font-semibold text-white"
+                      style={{ background: config.accentColor }}
+                      onClick={() => challengePublicly(inviting)}
+                    >
+                      ⚔️ Challenge publicly
+                    </button>
+                    <button className="press h-12 rounded-full border border-(--fc-border) text-sm font-semibold" onClick={() => inviteByDm(inviting)}>
+                      ✉️ Send a DM
+                    </button>
+                  </div>
+                </div>
               )}
               {dueling && !duelState && <p className="fade-pulse text-center text-sm text-(--fc-muted-fg)">Familiars squaring up...</p>}
               {duelState && <DuelView d={duelState} onShare={shareDuel} />}
