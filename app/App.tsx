@@ -456,9 +456,9 @@ function OpenInFarcaster() {
             {config.subtitle}
           </p>
           <h1 className="mt-4 text-[44px] leading-[1.02] font-bold tracking-[-0.03em]">
-            Every number
+            Summon the creature
             <br />
-            <span className="gold-text">hides a creature.</span>
+            <span className="gold-text">in your number.</span>
           </h1>
           <p className="mx-auto mt-4 max-w-sm text-[15px] leading-relaxed text-(--fc-muted-fg)">{config.description}</p>
         </div>
