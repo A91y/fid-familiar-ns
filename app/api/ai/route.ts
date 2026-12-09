@@ -27,7 +27,7 @@ Reply with only this JSON: {"line": "..."}
 
 Always: joke about the creature, never about the person. Keep it kind and safe for all ages. No markdown, no code fences.`;
 
-const MODEL = "claude-haiku-5-5";
+const MODEL = "claude-haiku-4-5";
 const MAX_MESSAGES = 20;
 const MAX_CHARS = 1000;
 const MAX_TOKENS = 2048;
@@ -70,11 +70,10 @@ export async function POST(req: Request) {
 
   const client = new Anthropic({ apiKey });
   try {
-    // Haiku has no server-side refusal fallback; the refusal branch below covers it.
+    // Haiku has no server-side refusal fallback, and Haiku 4.5 rejects the effort setting.
     const response = await client.messages.create({
       model: MODEL,
       max_tokens: MAX_TOKENS,
-      output_config: { effort: "low" }, // Haiku 5.5 defaults to "medium"
       system: SYSTEM_PROMPT,
       messages,
     });
