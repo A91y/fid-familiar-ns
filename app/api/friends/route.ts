@@ -4,8 +4,7 @@ import { cacheGet, cacheSet, existing, overLimit } from "@/lib/limits";
 /**
  * GET /api/friends                  -> { users: Friend[] }  people the caller follows
  * GET /api/friends?username=alice   -> { users: [Friend] }  one profile by username
- * GET /api/friends?q=ali            -> { users: Friend[] }  search across Farcaster, for typeahead
- * Reads the public Farcaster client API on the server, because it sends no CORS headers.
+ * GET /api/friends?q=ali            -> { users: Friend[] }  search, proxied because Farcaster sends no CORS headers
  */
 const FARCASTER_API = "https://api.farcaster.xyz/v2";
 const PAGE_SIZE = 50; // API maximum
