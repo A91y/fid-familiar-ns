@@ -16,7 +16,7 @@ export const config = {
   /** Short line under the name on the generated share image. */
   tagline: "Tap to summon your familiar",
   /** Background of the generated images and the splash screen. */
-  backgroundColor: "#140f2e",
+  backgroundColor: "#0c0b11",
   /** Main button and highlight color. #7959ff is the Farcaster violet. */
   accentColor: "#7959ff",
   /** Text color on the generated images. */

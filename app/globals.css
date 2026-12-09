@@ -1,22 +1,20 @@
 @import "tailwindcss";
 
 /*
- * Farcaster look. Values match the Farcaster web client (light and dark).
- * Use them in Tailwind as bg-(--fc-muted), text-(--fc-muted-fg), border-(--fc-border) and so on.
- * The accent color (buttons) comes from lib/config.ts.
+ * Design tokens. Use them in Tailwind as bg-(--fc-muted), text-(--fc-muted-fg) and so on.
+ * --fc-bg must equal backgroundColor in lib/config.ts, which is also the splash colour.
  */
 :root {
-  /* Always dark. --fc-bg must equal backgroundColor in lib/config.ts (the splash color). */
-  --fc-bg: #140f2e;
-  --fc-fg: #f5f1ff;
-  --fc-muted: #221a45;
-  --fc-muted-fg: #a59cc8;
-  --fc-border: #342a63;
+  --fc-bg: #0c0b11;
+  --fc-fg: #f4f3f8;
+  --fc-muted: #17161e;
+  --fc-muted-fg: #8e8b9c;
+  --fc-border: #26242f;
   --fc-primary: #7959ff;
-  --fc-brand-light: #1b1429;
+  --fc-primary-soft: #b4a4ff;
   --fc-gold: #f2d27a;
-  --fc-destructive: #ff6b4a;
-  --fc-success: #5fd16f;
+  --fc-destructive: #ff6b5a;
+  --fc-success: #5fd18a;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -28,21 +26,19 @@ html,
 body {
   margin: 0;
   min-height: 100dvh;
-  background: radial-gradient(120% 60% at 50% 0%, #2a1d63 0%, var(--fc-bg) 60%) fixed, var(--fc-bg);
+  background: radial-gradient(90% 45% at 50% 0%, #7959ff1a 0%, transparent 70%) fixed, var(--fc-bg);
   color: var(--fc-fg);
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 15px;
-  letter-spacing: -0.09px;
-  font-feature-settings: "calt" 0;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
 button {
-  font-weight: 600;
   cursor: pointer;
 }
 
-/* Summon circle and card reveal. */
 @keyframes spin-slow {
   to {
     transform: rotate(360deg);
@@ -51,7 +47,7 @@ button {
 @keyframes pulse-glow {
   0%,
   100% {
-    opacity: 0.55;
+    opacity: 0.6;
     transform: scale(1);
   }
   50% {
@@ -62,16 +58,11 @@ button {
 @keyframes reveal {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(0.96);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
     transform: none;
-  }
-}
-@keyframes aurora {
-  to {
-    --aurora-angle: 360deg;
   }
 }
 @keyframes shimmer {
@@ -82,44 +73,14 @@ button {
     background-position: 200% 0;
   }
 }
-@property --aurora-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-
-.summon-ring {
-  animation: spin-slow 18s linear infinite;
-}
-.summon-ring.fast {
-  animation-duration: 1.2s;
-}
-.summon-glow {
-  animation: pulse-glow 2.4s ease-in-out infinite;
-}
-.reveal {
-  animation: reveal 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-.frame-mythic {
-  background: conic-gradient(from var(--aurora-angle), #ff5fd2, #7959ff, #4da3ff, #5fd16f, #f2d27a, #ff5fd2);
-  animation: aurora 4s linear infinite;
-}
-.shiny-text {
-  background: linear-gradient(90deg, #f2d27a 0%, #fff6d6 25%, #f2d27a 50%, #c9a13b 75%, #f2d27a 100%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: shimmer 3s linear infinite;
-}
 @keyframes reveal-pop {
   0% {
     opacity: 0;
-    transform: scale(0.4) rotate(-8deg);
+    transform: scale(0.6);
   }
-  60% {
+  70% {
     opacity: 1;
-    transform: scale(1.08) rotate(2deg);
+    transform: scale(1.04);
   }
   100% {
     transform: none;
@@ -137,169 +98,108 @@ button {
 }
 @keyframes float {
   50% {
-    transform: translateY(-6px);
+    transform: translateY(-5px);
+  }
+}
+@keyframes burst {
+  from {
+    opacity: 0.6;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+@keyframes slam {
+  from {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
-.summon-ring.reverse {
-  animation-direction: reverse;
-  animation-duration: 24s;
+.summon-ring {
+  animation: spin-slow 14s linear infinite;
+}
+.summon-ring.fast {
+  animation-duration: 1.1s;
 }
 .summon-ring.fast-ish {
-  animation-duration: 3s;
+  animation-duration: 1.4s;
 }
-.summon-ring.reverse.fast {
-  animation-duration: 1.8s;
+.summon-glow {
+  animation: pulse-glow 2.6s ease-in-out infinite;
 }
 .charging .summon-glow {
   animation-duration: 0.8s;
-  background: radial-gradient(circle, #7959ffaa 0%, #f2d27a22 45%, transparent 70%) !important;
+}
+.summon-burst {
+  border: 1px solid #7959ff99;
+  animation: burst 1s ease-out infinite;
+}
+.reveal {
+  animation: reveal 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .creature-pop {
-  animation: reveal-pop 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
+  animation: reveal-pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
 }
 .stat-fill {
   transform-origin: left;
-  animation: grow-x 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s both;
+  animation: grow-x 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both;
 }
 .fade-pulse {
   animation: fade-pulse 1.6s ease-in-out infinite;
 }
 .float {
-  animation: float 3.2s ease-in-out infinite;
+  animation: float 3.4s ease-in-out infinite;
 }
-.card-face {
-  background:
-    radial-gradient(120% 60% at 50% 0%, #2a1d6399 0%, transparent 70%),
-    #1a1338;
+.slam {
+  animation: slam 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) 0.05s both;
 }
-.btn-primary {
-  background-image: linear-gradient(180deg, #ffffff26 0%, transparent 55%);
-  box-shadow: inset 0 1px 0 #ffffff33;
-}
-.skeleton {
-  display: block;
-  background: linear-gradient(90deg, var(--fc-border) 0%, #4a3d85 50%, var(--fc-border) 100%);
+.shiny-text {
+  background: linear-gradient(90deg, #f2d27a 0%, #fff6d6 25%, #f2d27a 50%, #c9a13b 75%, #f2d27a 100%);
   background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
-}
-
-.press {
-  transition: transform 0.12s ease, filter 0.12s ease;
-}
-.press:active:not(:disabled) {
-  transform: scale(0.97);
-  filter: brightness(0.92);
-}
-.glass {
-  background: color-mix(in srgb, var(--fc-bg) 78%, transparent);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-}
-.gold-text {
-  background: linear-gradient(180deg, #fff3c9 0%, #f2d27a 55%, #c9a13b 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  animation: shimmer 3s linear infinite;
 }
-
-/* Foil sweep over rare cards; pointer-events off so taps reach the card content. */
-@keyframes holo-sweep {
-  0%,
-  35% {
-    transform: translateX(-120%) skewX(-18deg);
-  }
-  65%,
-  100% {
-    transform: translateX(220%) skewX(-18deg);
-  }
+.skeleton {
+  display: block;
+  background: linear-gradient(90deg, #ffffff0d 0%, #ffffff1a 50%, #ffffff0d 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
 }
-.holo::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 55%;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, #ffffff14 30%, #ff5fd21f 45%, #4da3ff1f 55%, #ffffff14 70%, transparent);
-  mix-blend-mode: screen;
-  animation: holo-sweep 5s ease-in-out infinite;
+.press {
+  transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.15s ease;
 }
-.holo::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(115deg, #ffffff05 0 2px, transparent 2px 6px);
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+  opacity: 0.85;
 }
-
-@keyframes burst {
-  from {
-    opacity: 0.7;
-    transform: scale(0.6);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.25);
-  }
-}
-.summon-burst {
-  border: 2px solid #f2d27a88;
-  box-shadow: 0 0 40px #7959ff88, inset 0 0 40px #7959ff55;
-  animation: burst 0.9s ease-out infinite;
-}
-
-.versus {
-  background:
-    radial-gradient(60% 50% at 0% 50%, #7959ff26, transparent),
-    radial-gradient(60% 50% at 100% 50%, #ff5fd21a, transparent),
-    #1a1338;
-}
-.winner-glow {
-  box-shadow: 0 0 0 1px #f2d27a55, 0 0 28px #f2d27a33;
-}
-@keyframes slam {
-  0% {
-    opacity: 0;
-    transform: scale(1.8);
-    letter-spacing: 0.2em;
-  }
-  70% {
-    opacity: 1;
-    transform: scale(0.96);
-  }
-  100% {
-    transform: none;
-  }
-}
-.slam {
-  animation: slam 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
-}
-@keyframes mystery-breathe {
-  50% {
-    border-color: #f2d27acc;
-    box-shadow: 0 0 12px #f2d27a33;
-  }
-}
-.mystery {
-  animation: mystery-breathe 2.4s ease-in-out infinite;
+.glass {
+  background: color-mix(in srgb, var(--fc-bg) 94%, transparent);
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .summon-ring,
   .summon-glow,
   .reveal,
-  .frame-mythic,
   .shiny-text,
   .creature-pop,
   .stat-fill,
   .fade-pulse,
   .float,
   .skeleton,
-  .slam,
-  .mystery {
+  .slam {
     animation: none;
   }
-  .holo::after,
   .summon-burst {
     display: none;
   }
