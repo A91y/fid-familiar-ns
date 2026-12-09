@@ -16,6 +16,7 @@ import {
   type Persona,
 } from "@/lib/familiar";
 import { authFetch, sdk, share, tap, useMiniApp } from "@/lib/useMiniApp";
+import type { Friend } from "@/app/api/friends/route";
 
 /** Shown in a normal browser. Override with ?fid=123 to preview any card. */
 const DEMO_FID = 4812;
@@ -98,7 +99,9 @@ const elementEmoji = (name: ElementName) => ELEMENTS.find((e) => e.name === name
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-type DuelState = { result: DuelResult; mine: Persona; theirs: Persona; line: string };
+type DuelState = { result: DuelResult; mine: Persona; theirs: Persona; rival: Friend; line: string };
+
+const MAX_LISTED = 30;
 
 export default function App() {
   const { loaded, inMiniApp, user } = useMiniApp();
@@ -121,7 +124,9 @@ export default function App() {
   }, [loaded, inMiniApp, verify]);
   const [phase, setPhase] = useState<"idle" | "summoning" | "revealed">("idle");
   const [persona, setPersona] = useState<Persona | null>(null);
-  const [rivalInput, setRivalInput] = useState("");
+  const [query, setQuery] = useState("");
+  const [friends, setFriends] = useState<Friend[] | null>(null);
+  const [friendsLoading, setFriendsLoading] = useState(false);
   const [dueling, setDueling] = useState(false);
   const [duelState, setDuelState] = useState<DuelState | null>(null);
   const [duelError, setDuelError] = useState<string | null>(null);
@@ -159,18 +164,57 @@ export default function App() {
     setPersona(p);
     setPhase("revealed");
     sdk.haptics.notificationOccurred("success").catch(() => {});
+    loadFriends();
   }
 
-  async function onDuel() {
-    const rivalFid = Number(rivalInput.trim().replace(/[,\s]/g, ""));
-    if (!isValidFid(rivalFid)) return setDuelError("Enter a FID, like 3 or 194372.");
-    if (rivalFid === fid) return setDuelError("That is your own number. Pick a rival.");
+  /** In a browser (local dev) the route has no sign-in, so it gets the preview FID. */
+  function friendsUrl(params = "") {
+    const parts = [params, inMiniApp ? "" : `fid=${fid}`].filter(Boolean).join("&");
+    return `/api/friends${parts ? `?${parts}` : ""}`;
+  }
+
+  async function loadFriends() {
+    if (friendsLoading) return;
+    setFriendsLoading(true);
+    try {
+      const res = await authFetch(friendsUrl());
+      const data = (await res.json()) as { users?: Friend[]; error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Could not load who you follow.");
+      setFriends((data.users ?? []).filter((f) => f.fid !== fid));
+      setDuelError(null);
+    } catch (e) {
+      setFriends([]);
+      setDuelError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setFriendsLoading(false);
+    }
+  }
+
+  async function findByUsername() {
+    const name = query.trim().replace(/^@/, "");
+    if (!name || dueling) return;
+    tap();
+    setDuelError(null);
+    try {
+      const res = await authFetch(friendsUrl(`username=${encodeURIComponent(name)}`));
+      const data = (await res.json()) as { users?: Friend[]; error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Lookup failed.");
+      const found = data.users?.[0];
+      if (!found) return setDuelError(`No Farcaster user called @${name}.`);
+      onDuel(found);
+    } catch (e) {
+      setDuelError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function onDuel(target: Friend) {
+    if (target.fid === fid) return setDuelError("That is you. Pick a rival.");
     if (!persona || dueling) return;
     tap();
     setDuelError(null);
     setDueling(true);
-    const rival = summon(rivalFid);
-    const theirs = await getPersona(rival, `fid ${rivalFid}`);
+    const rival = summon(target.fid);
+    const theirs = await getPersona(rival, target.username);
     const result = duel(familiar, rival);
     const data = await withTimeout(
       askAI({
@@ -187,7 +231,7 @@ export default function App() {
       (result.winner === "draw"
         ? "Both familiars stared each other down, then wandered off for snacks."
         : `${capitalize(winnerName)} won the clash and refuses to stop talking about it.`);
-    setDuelState({ result, mine: persona, theirs, line });
+    setDuelState({ result, mine: persona, theirs, rival: target, line });
     setDueling(false);
     sdk.haptics.notificationOccurred(result.winner === "a" ? "success" : "warning").catch(() => {});
   }
@@ -204,14 +248,14 @@ export default function App() {
   function shareDuel() {
     if (!duelState) return;
     tap();
-    const { result, mine, theirs } = duelState;
-    const rivalFid = fmt(result.b.familiar.fid);
+    const { result, mine, theirs, rival } = duelState;
+    const who = `@${rival.username}`;
     const text =
       result.winner === "a"
-        ? `My ${capitalize(mine.name)} beat FID ${rivalFid}'s ${capitalize(theirs.name)}, ${result.a.score} to ${result.b.score}. Summon yours and challenge me.`
+        ? `My ${capitalize(mine.name)} beat ${who}'s ${capitalize(theirs.name)}, ${result.a.score} to ${result.b.score}. Summon yours and challenge me.`
         : result.winner === "b"
-          ? `FID ${rivalFid}'s ${capitalize(theirs.name)} beat my ${capitalize(mine.name)}, ${result.b.score} to ${result.a.score}. Avenge me.`
-          : `My ${capitalize(mine.name)} and FID ${rivalFid}'s ${capitalize(theirs.name)} fought to a draw. Who breaks the tie?`;
+          ? `${who}'s ${capitalize(theirs.name)} beat my ${capitalize(mine.name)}, ${result.b.score} to ${result.a.score}. Avenge me.`
+          : `My ${capitalize(mine.name)} and ${who}'s ${capitalize(theirs.name)} fought to a draw. Who breaks the tie?`;
     share(text);
   }
 
@@ -255,33 +299,45 @@ export default function App() {
 
           <section className="flex flex-col gap-3 rounded-3xl border border-(--fc-border) bg-(--fc-muted)/60 p-4">
             <div>
-              <h2 className="text-lg font-semibold">Duel a number</h2>
-              <p className="text-sm text-(--fc-muted-fg)">Type a friend&apos;s FID. Their familiar answers the call.</p>
+              <h2 className="text-lg font-semibold">Duel a friend</h2>
+              <p className="text-sm text-(--fc-muted-fg)">Pick someone you follow. Their familiar answers the call.</p>
             </div>
             <form
               className="flex gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                onDuel();
+                const q = query.trim().replace(/^@/, "").toLowerCase();
+                const exact = friends?.find((f) => f.username.toLowerCase() === q);
+                if (exact) onDuel(exact);
+                else findByUsername();
               }}
             >
               <input
                 className="h-12 min-w-0 flex-1 rounded-full border border-(--fc-border) bg-(--fc-bg) px-4 outline-none focus:border-(--fc-primary)"
-                inputMode="numeric"
-                placeholder="Rival FID"
-                value={rivalInput}
-                onChange={(e) => setRivalInput(e.target.value)}
+                placeholder="Search or type @username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
               />
               <button
                 className="h-12 rounded-full px-5 text-white active:scale-[.98] disabled:opacity-50"
                 style={{ background: config.accentColor }}
-                disabled={dueling}
+                disabled={dueling || !query.trim()}
               >
                 {dueling ? "Fighting" : "Duel"}
               </button>
             </form>
             {duelError && <p className="text-sm text-(--fc-destructive)">{duelError}</p>}
             {duelState && <DuelView d={duelState} onShare={shareDuel} />}
+            <FriendList
+              friends={friends}
+              loading={friendsLoading}
+              query={query}
+              disabled={dueling}
+              onPick={onDuel}
+              onRetry={loadFriends}
+            />
           </section>
         </>
       )}
@@ -419,7 +475,7 @@ function StatBar({ label, value, color }: { label: string; value: number; color:
   );
 }
 
-function MiniCard({ f, p, score, advantage, won }: { f: Familiar; p: Persona; score: number; advantage: boolean; won: boolean }) {
+function MiniCard({ f, p, owner, score, advantage, won }: { f: Familiar; p: Persona; owner: string; score: number; advantage: boolean; won: boolean }) {
   return (
     <div
       className={`flex flex-1 flex-col items-center gap-1 rounded-2xl border p-3 text-center ${won ? "" : "opacity-70"}`}
@@ -434,7 +490,10 @@ function MiniCard({ f, p, score, advantage, won }: { f: Familiar; p: Persona; sc
       </span>
       <span className="line-clamp-1 text-sm font-semibold">{capitalize(p.name)}</span>
       <span className="text-xs text-(--fc-muted-fg)">
-        {f.element.emoji} {f.element.name} · FID {fmt(f.fid)}
+        {f.element.emoji} {f.element.name}
+      </span>
+      <span className="line-clamp-1 text-xs text-(--fc-muted-fg)">
+        {owner} · FID {fmt(f.fid)}
       </span>
       <span className="text-xl font-bold tabular-nums">{score}</span>
       {advantage && <span className="text-xs text-(--fc-success)">+25 type advantage</span>}
@@ -443,14 +502,75 @@ function MiniCard({ f, p, score, advantage, won }: { f: Familiar; p: Persona; sc
   );
 }
 
+function FriendList({
+  friends,
+  loading,
+  query,
+  disabled,
+  onPick,
+  onRetry,
+}: {
+  friends: Friend[] | null;
+  loading: boolean;
+  query: string;
+  disabled: boolean;
+  onPick: (f: Friend) => void;
+  onRetry: () => void;
+}) {
+  if (loading || friends === null) return <p className="text-sm text-(--fc-muted-fg)">Finding who you follow...</p>;
+  if (friends.length === 0)
+    return (
+      <button className="h-11 rounded-full border border-(--fc-border) text-sm active:scale-[.98]" onClick={onRetry}>
+        Reload who you follow
+      </button>
+    );
+  const q = query.trim().replace(/^@/, "").toLowerCase();
+  const shown = (q ? friends.filter((f) => f.username.toLowerCase().includes(q) || f.displayName.toLowerCase().includes(q)) : friends).slice(
+    0,
+    MAX_LISTED,
+  );
+  if (shown.length === 0)
+    return <p className="text-sm text-(--fc-muted-fg)">Not in your following. Tap Duel to look up @{q} anyway.</p>;
+  return (
+    <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto">
+      {shown.map((f) => {
+        const fam = summon(f.fid);
+        return (
+          <li key={f.fid}>
+            <button
+              className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-2 py-1.5 text-left active:scale-[.99] active:bg-(--fc-bg) disabled:opacity-50"
+              onClick={() => onPick(f)}
+              disabled={disabled}
+            >
+              {f.pfpUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={f.pfpUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" loading="lazy" />
+              ) : (
+                <div className="h-9 w-9 shrink-0 rounded-full bg-(--fc-border)" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{f.displayName}</span>
+                <span className="block truncate text-xs text-(--fc-muted-fg)">@{f.username}</span>
+              </span>
+              <span className="shrink-0 text-xs font-semibold" style={{ color: fam.tier.color }}>
+                {fam.element.emoji} {fam.tier.name}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function DuelView({ d, onShare }: { d: DuelState; onShare: () => void }) {
-  const { result, mine, theirs, line } = d;
+  const { result, mine, theirs, rival, line } = d;
   return (
     <div className="reveal flex flex-col gap-3">
       <div className="flex items-stretch gap-2">
-        <MiniCard f={result.a.familiar} p={mine} score={result.a.score} advantage={result.a.advantage} won={result.winner === "a"} />
+        <MiniCard f={result.a.familiar} p={mine} owner="You" score={result.a.score} advantage={result.a.advantage} won={result.winner === "a"} />
         <div className="flex items-center text-sm font-bold text-(--fc-muted-fg)">VS</div>
-        <MiniCard f={result.b.familiar} p={theirs} score={result.b.score} advantage={result.b.advantage} won={result.winner === "b"} />
+        <MiniCard f={result.b.familiar} p={theirs} owner={`@${rival.username}`} score={result.b.score} advantage={result.b.advantage} won={result.winner === "b"} />
       </div>
       <p className="text-center text-sm italic">{line}</p>
       <button className="h-12 rounded-full border border-(--fc-border) active:scale-[.98]" onClick={onShare}>
