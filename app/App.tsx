@@ -32,6 +32,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Sends one JSON task to /api/ai and returns the JSON object the model replied with, or null. */
+const RESET_CONFIRM_MS = 4000;
 const FARCASTER_DM_URL = "https://farcaster.xyz/~/inbox/create";
 const AI_NOTICE_EVENT = "fid-familiar:ai-notice";
 const AI_DOWN = "AI is busy right now (the API key is being overused), so this one is a classic.";
@@ -149,6 +150,7 @@ export default function App() {
   const [duelError, setDuelError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [inviting, setInviting] = useState<Friend | null>(null);
+  const [resetState, setResetState] = useState<"idle" | "armed" | "busy" | "failed">("idle");
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -316,11 +318,18 @@ export default function App() {
   }
 
   /** Admin only: forgets this FID's familiar here and on the server, so the next summon is fresh. */
+  // Hosts sandbox the app without modal dialogs, so window.confirm never asks; the button asks for a second tap instead.
   async function resetSummon() {
-    if (!window.confirm("Delete your saved familiar so you can summon it again?")) return;
     tap();
+    if (resetState !== "armed") {
+      setResetState("armed");
+      setTimeout(() => setResetState((r) => (r === "armed" ? "idle" : r)), RESET_CONFIRM_MS);
+      return;
+    }
+    setResetState("busy");
     const res = await authFetch(`/api/familiar${inMiniApp ? "" : `?fid=${fid}`}`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) return setDuelError("Reset failed. Try again.");
+    if (!res?.ok) return setResetState("failed");
+    setResetState("idle");
     try {
       localStorage.removeItem(personaKey(fid));
     } catch {}
@@ -380,8 +389,18 @@ export default function App() {
                 Cast my familiar
               </button>
               {verified.admin && (
-                <button className="press h-11 rounded-full border border-dashed border-(--fc-border) text-xs text-(--fc-muted-fg)" onClick={resetSummon}>
-                  Admin: reset my summon
+                <button
+                  className={`press h-11 rounded-full border border-dashed text-xs ${resetState === "armed" || resetState === "failed" ? "border-(--fc-destructive) text-(--fc-destructive)" : "border-(--fc-border) text-(--fc-muted-fg)"}`}
+                  onClick={resetSummon}
+                  disabled={resetState === "busy"}
+                >
+                  {resetState === "armed"
+                    ? "Tap again to delete your familiar"
+                    : resetState === "busy"
+                      ? "Resetting..."
+                      : resetState === "failed"
+                        ? "Reset failed. Tap to try again"
+                        : "Admin: reset my summon"}
                 </button>
               )}
             </div>
