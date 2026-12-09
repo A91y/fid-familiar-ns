@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { config } from "@/lib/config";
 import {
   CLASSES,
@@ -102,6 +102,23 @@ type DuelState = { result: DuelResult; mine: Persona; theirs: Persona; line: str
 
 export default function App() {
   const { loaded, inMiniApp, user } = useMiniApp();
+  // Inside Farcaster the familiar uses only the Quick Auth FID; the context FID is not verified.
+  const [verified, setVerified] = useState<{ status: "pending" | "ok" | "failed"; fid?: number }>({ status: "pending" });
+
+  const verify = useCallback(async () => {
+    setVerified({ status: "pending" });
+    try {
+      const res = await authFetch("/api/me");
+      const data = (await res.json()) as { fid?: number };
+      setVerified(res.ok && data.fid && isValidFid(data.fid) ? { status: "ok", fid: data.fid } : { status: "failed" });
+    } catch {
+      setVerified({ status: "failed" });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (loaded && inMiniApp) verify();
+  }, [loaded, inMiniApp, verify]);
   const [phase, setPhase] = useState<"idle" | "summoning" | "revealed">("idle");
   const [persona, setPersona] = useState<Persona | null>(null);
   const [rivalInput, setRivalInput] = useState("");
@@ -111,8 +128,26 @@ export default function App() {
 
   if (!loaded) return <main className="min-h-dvh" />;
 
+  if (inMiniApp && verified.status !== "ok") {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
+        <div className="summon-glow h-16 w-16 rounded-full" style={{ background: "radial-gradient(circle, #7959ff 0%, transparent 70%)" }} />
+        {verified.status === "pending" ? (
+          <p className="text-(--fc-muted-fg)">Reading your Farcaster ID...</p>
+        ) : (
+          <>
+            <p className="text-(--fc-muted-fg)">Could not verify your Farcaster account.</p>
+            <button className="h-12 rounded-full px-6 text-white active:scale-[.98]" style={{ background: config.accentColor }} onClick={verify}>
+              Try again
+            </button>
+          </>
+        )}
+      </main>
+    );
+  }
+
   const previewFid = !inMiniApp ? Number(new URLSearchParams(window.location.search).get("fid")) : NaN;
-  const fid = inMiniApp && user.fid > 0 ? user.fid : isValidFid(previewFid) ? previewFid : DEMO_FID;
+  const fid = inMiniApp ? verified.fid! : isValidFid(previewFid) ? previewFid : DEMO_FID;
   const owner = user.username ?? `fid ${fid}`;
   const familiar = summon(fid);
 
