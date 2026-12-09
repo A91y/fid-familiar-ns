@@ -5,9 +5,22 @@ import "./globals.css";
 export function generateMetadata(): Metadata {
   return {
     metadataBase: new URL(baseUrl()),
-    title: config.name,
+    title: `${config.name}: ${config.subtitle}`,
     description: config.description,
-    openGraph: { title: config.name, description: config.description, images: ["/images/og.png"] },
+    applicationName: config.name,
+    keywords: ["Farcaster", "mini app", "FID", "creatures", "duel", "game"],
+    alternates: { canonical: "/" },
+    appleWebApp: { title: config.name, statusBarStyle: "black-translucent" },
+    formatDetection: { telephone: false },
+    openGraph: {
+      type: "website",
+      url: "/",
+      siteName: config.name,
+      title: config.name,
+      description: config.description,
+      images: [{ url: "/images/og.png", width: 1200, height: 630, alt: config.tagline }],
+    },
+    twitter: { card: "summary_large_image", title: config.name, description: config.description, images: ["/images/og.png"] },
     other: {
       // Makes any shared link to this app render as a launchable card in Farcaster.
       "fc:miniapp": JSON.stringify(embed()),
@@ -20,6 +33,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
+  themeColor: config.backgroundColor,
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

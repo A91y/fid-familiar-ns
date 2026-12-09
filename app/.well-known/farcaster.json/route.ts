@@ -9,6 +9,7 @@ import { baseUrl, config, imageUrls } from "@/lib/config";
 export function GET() {
   const images = imageUrls();
   const { FARCASTER_HEADER, FARCASTER_PAYLOAD, FARCASTER_SIGNATURE } = process.env;
+  const signed = Boolean(FARCASTER_HEADER && FARCASTER_PAYLOAD && FARCASTER_SIGNATURE);
 
   const miniapp = {
     version: "1",
@@ -26,12 +27,12 @@ export function GET() {
     ogDescription: config.description.slice(0, 100),
     ogImageUrl: images.og,
     heroImageUrl: images.og,
-    // Keep test apps out of search. Remove when you want to be listed.
-    noindex: true,
+    // Search lists only signed manifests, so an unsigned deploy stays out of it.
+    noindex: !signed,
   };
 
   return Response.json({
-    ...(FARCASTER_HEADER && FARCASTER_PAYLOAD && FARCASTER_SIGNATURE
+    ...(signed
       ? { accountAssociation: { header: FARCASTER_HEADER, payload: FARCASTER_PAYLOAD, signature: FARCASTER_SIGNATURE } }
       : {}),
     miniapp,

@@ -73,3 +73,10 @@ export async function cacheSet(key: string, value: unknown, ttlSec: number): Pro
     await redis.set(key, value, { ex: ttlSec });
   } catch {}
 }
+
+export async function removeKey(key: string): Promise<void> {
+  if (!redis) return;
+  try {
+    await redis.del(key);
+  } catch {}
+}

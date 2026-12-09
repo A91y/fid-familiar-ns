@@ -24,3 +24,9 @@ export async function getFid(req: Request): Promise<number | null> {
     throw err;
   }
 }
+
+/** True when `fid` is listed in the comma-separated ADMIN_FIDS env var. */
+export function isAdmin(fid: number | null): boolean {
+  if (fid === null) return false;
+  return (process.env.ADMIN_FIDS ?? "").split(",").some((s) => Number(s.trim()) === fid);
+}

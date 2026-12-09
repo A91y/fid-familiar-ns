@@ -1,8 +1,8 @@
-import { getFid } from "@/lib/auth";
+import { getFid, isAdmin } from "@/lib/auth";
 
-/** Example of a verified endpoint. Copy this pattern for anything users must not fake (scores, votes, ownership). */
+/** The caller's verified FID, and whether they may use the admin tools. */
 export async function GET(req: Request) {
   const fid = await getFid(req);
   if (fid === null) return Response.json({ error: "Not signed in. Open the app inside Farcaster." }, { status: 401 });
-  return Response.json({ fid });
+  return Response.json({ fid, admin: isAdmin(fid) });
 }

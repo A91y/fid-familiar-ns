@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoMark } from "@/lib/logo";
 import { useCallback, useEffect, useState } from "react";
 import { config } from "@/lib/config";
 import {
@@ -106,14 +107,14 @@ const MAX_LISTED = 30;
 export default function App() {
   const { loaded, inMiniApp, user } = useMiniApp();
   // Inside Farcaster the familiar uses only the Quick Auth FID; the context FID is not verified.
-  const [verified, setVerified] = useState<{ status: "pending" | "ok" | "failed"; fid?: number }>({ status: "pending" });
+  const [verified, setVerified] = useState<{ status: "pending" | "ok" | "failed"; fid?: number; admin?: boolean }>({ status: "pending" });
 
   const verify = useCallback(async () => {
     setVerified({ status: "pending" });
     try {
       const res = await authFetch("/api/me");
-      const data = (await res.json()) as { fid?: number };
-      setVerified(res.ok && data.fid && isValidFid(data.fid) ? { status: "ok", fid: data.fid } : { status: "failed" });
+      const data = (await res.json()) as { fid?: number; admin?: boolean };
+      setVerified(res.ok && data.fid && isValidFid(data.fid) ? { status: "ok", fid: data.fid, admin: data.admin === true } : { status: "failed" });
     } catch {
       setVerified({ status: "failed" });
     }
@@ -264,6 +265,21 @@ export default function App() {
     share(`@${target.username} your familiar is still a mystery. Summon it and duel me.`);
   }
 
+  /** Admin only: forgets this FID's familiar here and on the server, so the next summon is fresh. */
+  async function resetSummon() {
+    if (!window.confirm("Delete your saved familiar so you can summon it again?")) return;
+    tap();
+    const res = await authFetch(`/api/familiar${inMiniApp ? "" : `?fid=${fid}`}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) return setDuelError("Reset failed. Try again.");
+    try {
+      localStorage.removeItem(personaKey(fid));
+    } catch {}
+    setPersona(null);
+    setDuelState(null);
+    setDuelError(null);
+    setPhase("idle");
+  }
+
   function shareCard() {
     if (!persona) return;
     tap();
@@ -294,9 +310,7 @@ export default function App() {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={user.pfpUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border border-(--fc-border) object-cover" />
         ) : (
-          <div className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold" style={{ background: config.accentColor }}>
-            {config.logoText}
-          </div>
+          <LogoMark size={40} className="shrink-0" />
         )}
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{user.displayName ?? user.username ?? config.name}</div>
@@ -324,6 +338,11 @@ export default function App() {
           >
             Cast my familiar
           </button>
+          {verified.admin && (
+            <button className="-mt-2 h-11 rounded-full border border-dashed border-(--fc-border) text-xs text-(--fc-muted-fg) active:scale-[.98]" onClick={resetSummon}>
+              Admin: reset my summon
+            </button>
+          )}
 
           <section className="reveal flex flex-col gap-3 rounded-3xl border border-(--fc-border) bg-(--fc-muted)/60 p-4 shadow-[0_8px_32px_#0006] [animation-delay:150ms]">
             <div>

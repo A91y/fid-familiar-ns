@@ -13,8 +13,6 @@ export const config = {
   subtitle: "What lives in your number",
   description: "Every Farcaster ID hides a creature. Summon yours, duel the people you follow, cast the result.",
   buttonTitle: "Summon",
-  /** Shown big on the generated icon / embed / splash images. Keep it to 1-2 characters. */
-  logoText: "FF",
   /** Short line under the name on the generated share image. */
   tagline: "Tap to summon your familiar",
   /** Background of the generated images and the splash screen. */
