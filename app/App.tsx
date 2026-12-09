@@ -255,7 +255,7 @@ export default function App() {
       <header className="flex items-center gap-3">
         {user.pfpUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={user.pfpUrl} alt="" className="h-10 w-10 rounded-full border border-(--fc-border)" />
+          <img src={user.pfpUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border border-(--fc-border) object-cover" />
         ) : (
           <div className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold" style={{ background: config.accentColor }}>
             {config.logoText}
