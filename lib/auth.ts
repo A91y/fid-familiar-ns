@@ -1,7 +1,12 @@
-import { createClient, Errors } from "@farcaster/quick-auth";
+import { createClient } from "@farcaster/quick-auth";
 import { baseUrl } from "@/lib/config";
 
 const client = createClient();
+/** Real Quick Auth tokens are far shorter; longer headers are refused before parsing. */
+const MAX_TOKEN_CHARS = 4096;
+
+/** Only `next dev` runs without Farcaster sign-in; every deployed build, preview included, requires it. */
+export const SIGN_IN_REQUIRED = process.env.NODE_ENV === "production";
 
 /**
  * Returns the verified Farcaster ID (fid) of the caller, or null.
@@ -11,17 +16,14 @@ const client = createClient();
  */
 export async function getFid(req: Request): Promise<number | null> {
   const header = req.headers.get("authorization");
-  if (!header?.startsWith("Bearer ")) return null;
+  if (!header?.startsWith("Bearer ") || header.length > MAX_TOKEN_CHARS) return null;
   const domain = new URL(baseUrl()).host;
   try {
     const payload = await client.verifyJwt({ token: header.slice("Bearer ".length), domain });
     return Number(payload.sub);
-  } catch (err) {
-    if (err instanceof Errors.InvalidTokenError) return null;
-    // A malformed or expired token surfaces as a raw jose error (ERR_JWS_*, ERR_JWT_*), not InvalidTokenError.
-    const code = (err as { code?: unknown }).code;
-    if (typeof code === "string" && code.startsWith("ERR_JW")) return null;
-    throw err;
+  } catch {
+    // Forged, expired or malformed tokens throw many error types; none of them is a signed-in caller.
+    return null;
   }
 }
 

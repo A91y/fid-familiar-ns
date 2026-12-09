@@ -100,10 +100,10 @@ async function savedPersona(fid: number): Promise<Persona | null> {
 }
 
 /** This device first, then the server, which generates a persona only for a never-summoned FID. */
-async function getPersona(f: Familiar, owner: string): Promise<Persona> {
+async function getPersona(f: Familiar): Promise<Persona> {
   const cached = cachedPersona(f.fid);
   if (cached) return cached;
-  const persona = sanitizePersona(await withTimeout(askAI({ task: "familiar", fid: f.fid, owner }), AI_TIMEOUT_MS));
+  const persona = sanitizePersona(await withTimeout(askAI({ task: "familiar", fid: f.fid }), AI_TIMEOUT_MS));
   if (!persona) return fallbackPersona(f);
   savePersona(f.fid, persona);
   return persona;
@@ -263,14 +263,13 @@ export default function App() {
 
   if (!activeFid) return <OpenInFarcaster />;
   const fid = activeFid;
-  const owner = user.username ?? `fid ${fid}`;
   const familiar = summon(fid);
 
   async function onSummon() {
     if (phase === "summoning") return;
     tap();
     setPhase("summoning");
-    const [p] = await Promise.all([getPersona(familiar, owner), wait(MIN_SPIN_MS)]);
+    const [p] = await Promise.all([getPersona(familiar), wait(MIN_SPIN_MS)]);
     setPersona(p);
     setPhase("revealed");
     sdk.haptics.notificationOccurred("success").catch(() => {});

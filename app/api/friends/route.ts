@@ -1,4 +1,4 @@
-import { getFid } from "@/lib/auth";
+import { getFid, SIGN_IN_REQUIRED } from "@/lib/auth";
 import { cacheGet, cacheSet, existing, overLimit } from "@/lib/limits";
 
 /**
@@ -15,8 +15,6 @@ const LIMIT_PER_10_MIN = 40;
 const SEARCH_LIMIT_PER_10_MIN = 150;
 const SEARCH_RESULTS = 10;
 const SEARCH_CACHE_SEC = 120;
-// Local dev (npm run dev) has no Farcaster sign-in, so it takes ?fid= instead.
-const REQUIRE_SIGN_IN = process.env.VERCEL_ENV === "production";
 
 export type Friend = { fid: number; username: string; displayName: string; pfpUrl: string | null; summoned?: boolean };
 
@@ -75,7 +73,7 @@ async function search(q: string): Promise<Friend[]> {
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   let fid = await getFid(req);
-  if (fid === null && !REQUIRE_SIGN_IN) fid = Number(params.get("fid")) || null;
+  if (fid === null && !SIGN_IN_REQUIRED) fid = Number(params.get("fid")) || null;
   if (fid === null) return Response.json({ error: "Open the app inside Farcaster to pick a rival." }, { status: 401 });
 
   const q = params.get("q")?.trim().replace(/^@/, "").toLowerCase().slice(0, 40);

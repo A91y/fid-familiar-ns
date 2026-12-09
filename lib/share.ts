@@ -3,6 +3,9 @@ import { baseUrl, config, embed } from "@/lib/config";
 import { isValidFid, type Persona } from "@/lib/familiar";
 import { cacheGet } from "@/lib/limits";
 
+/** A FID from a URL segment: plain digits only, so "1e3" or "0x10" never alias another card. */
+export const fidParam = (s: string) => (/^[1-9][0-9]{0,7}$/.test(s) ? Number(s) : NaN);
+
 export const personaOf = (fid: number) => (isValidFid(fid) ? cacheGet<Persona>(`persona:${fid}`) : Promise.resolve(null));
 
 /** Cast embed for a share page: its own image, and a button that opens the app. */
