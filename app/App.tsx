@@ -18,8 +18,8 @@ import {
 import { authFetch, sdk, share, tap, useMiniApp } from "@/lib/useMiniApp";
 import type { Friend } from "@/app/api/friends/route";
 
-/** Shown in a normal browser. Override with ?fid=123 to preview any card. */
-const DEMO_FID = 4812;
+/** Outside Farcaster there is no verified FID, so only the local dev server offers a ?fid= preview. */
+const DEV_PREVIEW = process.env.NODE_ENV === "development";
 const MIN_SPIN_MS = 1400;
 const AI_TIMEOUT_MS = 12_000;
 
@@ -35,7 +35,7 @@ async function askAI(task: object): Promise<Record<string, unknown> | null> {
     const res = await authFetch("/api/ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: [{ role: "user", content: JSON.stringify(task) }] }),
+      body: JSON.stringify(task),
     });
     if (!res.ok) return null;
     const { text } = (await res.json()) as { text?: string };
@@ -68,16 +68,7 @@ async function getPersona(f: Familiar, owner: string): Promise<Persona> {
   const cached = cachedPersona(f.fid);
   if (cached) return cached;
   const data = await withTimeout(
-    askAI({
-      task: "familiar",
-      species: f.species.name,
-      element: f.element.name,
-      class: f.cls,
-      tier: f.tier.name,
-      shiny: f.shiny,
-      ...f.stats,
-      owner,
-    }),
+    askAI({ task: "familiar", fid: f.fid, owner }),
     AI_TIMEOUT_MS,
   );
   const fallback = fallbackPersona(f);
@@ -151,8 +142,9 @@ export default function App() {
     );
   }
 
-  const previewFid = !inMiniApp ? Number(new URLSearchParams(window.location.search).get("fid")) : NaN;
-  const fid = inMiniApp ? verified.fid! : isValidFid(previewFid) ? previewFid : DEMO_FID;
+  const previewFid = DEV_PREVIEW && !inMiniApp ? Number(new URLSearchParams(window.location.search).get("fid")) : NaN;
+  if (!inMiniApp && !isValidFid(previewFid)) return <OpenInFarcaster />;
+  const fid = inMiniApp ? verified.fid! : previewFid;
   const owner = user.username ?? `fid ${fid}`;
   const familiar = summon(fid);
 
@@ -219,9 +211,8 @@ export default function App() {
     const data = await withTimeout(
       askAI({
         task: "duel",
-        a: { name: persona.name, species: familiar.species.name, element: familiar.element.name },
-        b: { name: theirs.name, species: rival.species.name, element: rival.element.name },
-        winner: result.winner,
+        a: { fid: familiar.fid, name: persona.name },
+        b: { fid: rival.fid, name: theirs.name },
       }),
       AI_TIMEOUT_MS,
     );
@@ -273,7 +264,7 @@ export default function App() {
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{user.displayName ?? user.username ?? config.name}</div>
           <div className="truncate text-sm text-(--fc-muted-fg)">
-            {inMiniApp ? `@${user.username}` : "Browser preview, add ?fid=123 to try any number"}
+            {inMiniApp ? `@${user.username}` : "Local preview"}
           </div>
         </div>
         <div className="text-right text-xs text-(--fc-muted-fg)">
@@ -343,6 +334,21 @@ export default function App() {
       )}
 
       <HowItWorks />
+    </main>
+  );
+}
+
+function OpenInFarcaster() {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-5 px-6 text-center">
+      <div className="summon-glow flex h-24 w-24 items-center justify-center rounded-full text-3xl font-bold" style={{ background: "radial-gradient(circle, #7959ff 0%, transparent 70%)" }}>
+        {config.logoText}
+      </div>
+      <h1 className="text-2xl font-bold text-(--fc-gold)">{config.name}</h1>
+      <p className="text-(--fc-muted-fg)">{config.description}</p>
+      <p className="rounded-2xl border border-(--fc-border) px-4 py-3 text-sm">
+        Your familiar comes from your verified Farcaster ID, so it only opens inside Farcaster. Open this link from a cast or the Farcaster app.
+      </p>
     </main>
   );
 }

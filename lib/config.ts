@@ -11,7 +11,7 @@
 export const config = {
   name: "FID Familiar",
   subtitle: "What lives in your number",
-  description: "Every Farcaster ID hides a creature. Summon yours, see its type, tier and stats, then duel a friend's number and cast the result.",
+  description: "Every Farcaster ID hides a creature. Summon yours, duel the people you follow, cast the result.",
   buttonTitle: "Summon",
   /** Shown big on the generated icon / embed / splash images. Keep it to 1-2 characters. */
   logoText: "FF",

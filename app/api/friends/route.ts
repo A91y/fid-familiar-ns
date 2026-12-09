@@ -1,4 +1,5 @@
 import { getFid } from "@/lib/auth";
+import { cacheGet, cacheSet, overLimit } from "@/lib/limits";
 
 /**
  * GET /api/friends                  -> { users: Friend[] }  people the caller follows
@@ -8,6 +9,9 @@ import { getFid } from "@/lib/auth";
 const FARCASTER_API = "https://api.farcaster.xyz/v2";
 const PAGE_SIZE = 50; // API maximum
 const MAX_PAGES = 6;
+const FETCH_TIMEOUT_MS = 8000;
+const CACHE_SEC = 600;
+const LIMIT_PER_10_MIN = 40;
 // Local dev (npm run dev) has no Farcaster sign-in, so it takes ?fid= instead.
 const REQUIRE_SIGN_IN = process.env.VERCEL_ENV === "production";
 
@@ -25,7 +29,7 @@ async function following(fid: number): Promise<Friend[]> {
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
     const url = `${FARCASTER_API}/following?fid=${fid}&limit=${PAGE_SIZE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (!res.ok) break;
     const data = (await res.json()) as { result?: { users?: ApiUser[] }; next?: { cursor?: string } };
     for (const u of data.result?.users ?? []) {
@@ -39,7 +43,10 @@ async function following(fid: number): Promise<Friend[]> {
 }
 
 async function byUsername(username: string): Promise<Friend | null> {
-  const res = await fetch(`${FARCASTER_API}/user-by-username?username=${encodeURIComponent(username)}`, { cache: "no-store" });
+  const res = await fetch(`${FARCASTER_API}/user-by-username?username=${encodeURIComponent(username)}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
   if (!res.ok) return null;
   const data = (await res.json()) as { result?: { user?: ApiUser } };
   return data.result?.user ? toFriend(data.result.user) : null;
@@ -50,6 +57,9 @@ export async function GET(req: Request) {
   let fid = await getFid(req);
   if (fid === null && !REQUIRE_SIGN_IN) fid = Number(params.get("fid")) || null;
   if (fid === null) return Response.json({ error: "Open the app inside Farcaster to pick a rival." }, { status: 401 });
+  if (await overLimit(`friends:${fid}`, LIMIT_PER_10_MIN, 600)) {
+    return Response.json({ error: "Too many lookups. Try again in a few minutes." }, { status: 429 });
+  }
 
   const username = params.get("username")?.trim().replace(/^@/, "").toLowerCase();
   try {
@@ -58,7 +68,12 @@ export async function GET(req: Request) {
       const friend = await byUsername(username);
       return Response.json({ users: friend ? [friend] : [] });
     }
-    return Response.json({ users: await following(fid) });
+    const cacheKey = `following:${fid}`;
+    const cached = await cacheGet<Friend[]>(cacheKey);
+    if (cached) return Response.json({ users: cached });
+    const users = await following(fid);
+    if (users.length) await cacheSet(cacheKey, users, CACHE_SEC);
+    return Response.json({ users });
   } catch {
     return Response.json({ error: "Could not reach Farcaster. Try again." }, { status: 502 });
   }
