@@ -33,6 +33,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Sends one JSON task to /api/ai and returns the JSON object the model replied with, or null. */
 const RESET_CONFIRM_MS = 4000;
+const SEARCH_DEBOUNCE_MS = 350;
+const MIN_SEARCH_CHARS = 2;
 const FARCASTER_DM_URL = "https://farcaster.xyz/~/inbox/create";
 const AI_NOTICE_EVENT = "fid-familiar:ai-notice";
 const AI_DOWN = "AI is busy right now (the API key is being overused), so this one is a classic.";
@@ -143,6 +145,8 @@ export default function App() {
   const [phase, setPhase] = useState<"idle" | "summoning" | "revealed">("idle");
   const [persona, setPersona] = useState<Persona | null>(null);
   const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Friend[] | null>(null);
+  const [searching, setSearching] = useState(false);
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [friendsLoading, setFriendsLoading] = useState(false);
   const [dueling, setDueling] = useState(false);
@@ -204,6 +208,29 @@ export default function App() {
       setFriendsLoading(false);
     }
   }, [activeFid, inMiniApp]);
+
+  // Searches all of Farcaster once typing pauses; a newer query cancels the older request.
+  useEffect(() => {
+    const q = query.trim().replace(/^@/, "");
+    setResults(null);
+    if (!activeFid || q.length < MIN_SEARCH_CHARS) return setSearching(false);
+    setSearching(true);
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await authFetch(friendsUrl(activeFid, inMiniApp, `q=${encodeURIComponent(q)}`), { signal: ctrl.signal });
+        const data = (await res.json()) as { users?: Friend[] };
+        setResults(res.ok ? (data.users ?? []) : []);
+      } catch {
+        if (!ctrl.signal.aborted) setResults([]);
+      }
+      if (!ctrl.signal.aborted) setSearching(false);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [query, activeFid, inMiniApp]);
 
   useEffect(() => {
     if (phase === "revealed" && friends === null) loadFriends();
@@ -412,7 +439,7 @@ export default function App() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   const q = query.trim().replace(/^@/, "").toLowerCase();
-                  const exact = friends?.find((f) => f.username.toLowerCase() === q);
+                  const exact = [...(friends ?? []), ...(results ?? [])].find((f) => f.username.toLowerCase() === q);
                   if (exact) onDuel(exact);
                   else findByUsername();
                 }}
@@ -475,7 +502,16 @@ export default function App() {
               )}
               {dueling && !duelState && <p className="fade-pulse text-center text-sm text-(--fc-muted-fg)">Familiars squaring up...</p>}
               {duelState && <DuelView d={duelState} onShare={shareDuel} />}
-              <FriendList friends={friends} loading={friendsLoading} query={query} disabled={dueling} onPick={onDuel} onRetry={loadFriends} />
+              <FriendList
+                friends={friends}
+                loading={friendsLoading}
+                query={query}
+                results={results}
+                searching={searching}
+                disabled={dueling}
+                onPick={onDuel}
+                onRetry={loadFriends}
+              />
             </section>
           </>
         )}
@@ -829,10 +865,77 @@ function Fighter({ f, p, owner, score, advantage, won }: { f: Familiar; p: Perso
   );
 }
 
+function FriendRow({ f, disabled, onPick }: { f: Friend; disabled: boolean; onPick: (f: Friend) => void }) {
+  const fam = summon(f.fid);
+  return (
+    <li key={f.fid} className="border-(--fc-border)/60 not-first:border-t">
+      <button
+        className="flex min-h-15 w-full items-center gap-3 px-3 py-2.5 text-left transition-colors active:bg-(--fc-bg)/70 disabled:opacity-50"
+        onClick={() => onPick(f)}
+        disabled={disabled}
+      >
+        <span className="relative shrink-0">
+          {f.pfpUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={f.pfpUrl} alt="" className="h-10 w-10 rounded-full object-cover" loading="lazy" />
+          ) : (
+            <span className="block h-10 w-10 rounded-full bg-(--fc-border)" />
+          )}
+          {f.summoned && (
+            <span
+              className="absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-(--fc-bg) text-[10px]"
+              style={{ background: fam.element.color }}
+              aria-hidden
+            >
+              {fam.species.emoji}
+            </span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold">{f.displayName}</span>
+          <span className="block truncate text-[13px] text-(--fc-muted-fg)">@{f.username}</span>
+        </span>
+        {f.summoned ? (
+          <span
+            className="flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold"
+            style={{ borderColor: `${fam.tier.color}66`, background: `${fam.tier.color}1a`, color: fam.tier.color }}
+          >
+            {fam.element.emoji} {fam.tier.name}
+            <span className="text-(--fc-fg)" aria-hidden>
+              ⚔️
+            </span>
+          </span>
+        ) : (
+          <span className="mystery flex shrink-0 flex-col items-end rounded-2xl border border-dashed border-(--fc-gold)/50 bg-(--fc-gold)/8 px-3 py-1 text-right text-xs font-semibold text-(--fc-gold)">
+            ❔ Mystery
+            <span className="block text-[10px] font-normal text-(--fc-muted-fg)">Tap to invite</span>
+          </span>
+        )}
+      </button>
+    </li>
+  );
+}
+
+function FriendSection({ label, users, disabled, onPick }: { label: string; users: Friend[]; disabled: boolean; onPick: (f: Friend) => void }) {
+  return (
+    <div>
+      <p className="mb-2 px-1 text-[11px] font-semibold tracking-[0.18em] text-(--fc-muted-fg) uppercase">{label}</p>
+      <ul className="flex max-h-96 flex-col overflow-y-auto rounded-3xl border border-(--fc-border) bg-(--fc-muted)/40">
+        {users.map((f) => (
+          <FriendRow key={f.fid} f={f} disabled={disabled} onPick={onPick} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** People you follow who match the search first, then matches from all of Farcaster once the search settles. */
 function FriendList({
   friends,
   loading,
   query,
+  results,
+  searching,
   disabled,
   onPick,
   onRetry,
@@ -840,11 +943,14 @@ function FriendList({
   friends: Friend[] | null;
   loading: boolean;
   query: string;
+  results: Friend[] | null;
+  searching: boolean;
   disabled: boolean;
   onPick: (f: Friend) => void;
   onRetry: () => void;
 }) {
-  if (loading || friends === null)
+  const q = query.trim().replace(/^@/, "").toLowerCase();
+  if (!q && (loading || friends === null))
     return (
       <ul className="flex flex-col overflow-hidden rounded-3xl border border-(--fc-border) bg-(--fc-muted)/40" role="status" aria-label="Finding who you follow">
         {[0, 1, 2, 3].map((i) => (
@@ -859,74 +965,26 @@ function FriendList({
         ))}
       </ul>
     );
-  if (friends.length === 0)
+  if (!q && friends?.length === 0)
     return (
       <button className="press h-11 rounded-full border border-(--fc-border) text-sm" onClick={onRetry}>
         Reload who you follow
       </button>
     );
-  const q = query.trim().replace(/^@/, "").toLowerCase();
-  const shown = (q ? friends.filter((f) => f.username.toLowerCase().includes(q) || f.displayName.toLowerCase().includes(q)) : friends).slice(
+  const following = (q ? (friends ?? []).filter((f) => f.username.toLowerCase().includes(q) || f.displayName.toLowerCase().includes(q)) : (friends ?? [])).slice(
     0,
     MAX_LISTED,
   );
-  if (shown.length === 0)
-    return <p className="rounded-2xl bg-(--fc-muted)/50 px-3 py-3 text-sm text-(--fc-muted-fg)">Not in your following. Tap Duel to look up @{q} anyway.</p>;
+  const known = new Set(following.map((f) => f.fid));
+  const others = q ? (results ?? []).filter((f) => !known.has(f.fid)) : [];
   return (
-    <div>
-      <p className="mb-2 px-1 text-[11px] font-semibold tracking-[0.18em] text-(--fc-muted-fg) uppercase">Following</p>
-      <ul className="flex max-h-96 flex-col overflow-y-auto rounded-3xl border border-(--fc-border) bg-(--fc-muted)/40">
-        {shown.map((f) => {
-          const fam = summon(f.fid);
-          return (
-            <li key={f.fid} className="border-(--fc-border)/60 not-first:border-t">
-              <button
-                className="flex min-h-15 w-full items-center gap-3 px-3 py-2.5 text-left transition-colors active:bg-(--fc-bg)/70 disabled:opacity-50"
-                onClick={() => onPick(f)}
-                disabled={disabled}
-              >
-                <span className="relative shrink-0">
-                  {f.pfpUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={f.pfpUrl} alt="" className="h-10 w-10 rounded-full object-cover" loading="lazy" />
-                  ) : (
-                    <span className="block h-10 w-10 rounded-full bg-(--fc-border)" />
-                  )}
-                  {f.summoned && (
-                    <span
-                      className="absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-(--fc-bg) text-[10px]"
-                      style={{ background: fam.element.color }}
-                      aria-hidden
-                    >
-                      {fam.species.emoji}
-                    </span>
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold">{f.displayName}</span>
-                  <span className="block truncate text-[13px] text-(--fc-muted-fg)">@{f.username}</span>
-                </span>
-                {f.summoned ? (
-                  <span
-                    className="flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold"
-                    style={{ borderColor: `${fam.tier.color}66`, background: `${fam.tier.color}1a`, color: fam.tier.color }}
-                  >
-                    {fam.element.emoji} {fam.tier.name}
-                    <span className="text-(--fc-fg)" aria-hidden>
-                      ⚔️
-                    </span>
-                  </span>
-                ) : (
-                  <span className="mystery flex shrink-0 flex-col items-end rounded-2xl border border-dashed border-(--fc-gold)/50 bg-(--fc-gold)/8 px-3 py-1 text-right text-xs font-semibold text-(--fc-gold)">
-                    ❔ Mystery
-                    <span className="block text-[10px] font-normal text-(--fc-muted-fg)">Tap to invite</span>
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+    <div className="flex flex-col gap-4">
+      {following.length > 0 && <FriendSection label="Following" users={following} disabled={disabled} onPick={onPick} />}
+      {others.length > 0 && <FriendSection label="On Farcaster" users={others} disabled={disabled} onPick={onPick} />}
+      {q && searching && <p className="fade-pulse px-1 text-sm text-(--fc-muted-fg)">Searching Farcaster...</p>}
+      {q && !searching && results !== null && following.length === 0 && others.length === 0 && (
+        <p className="rounded-2xl bg-(--fc-muted)/50 px-3 py-3 text-sm text-(--fc-muted-fg)">No one called @{q} on Farcaster.</p>
+      )}
     </div>
   );
 }
