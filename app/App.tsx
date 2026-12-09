@@ -32,18 +32,33 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Sends one JSON task to /api/ai and returns the JSON object the model replied with, or null. */
+const AI_NOTICE_EVENT = "fid-familiar:ai-notice";
+const AI_DOWN = "AI is busy right now (the API key is being overused), so this one is a classic.";
+const NOTICE_MS = 6000;
+
+/** Tells the app, quietly, that a classic fallback stood in for the AI. */
+function aiNotice(text: string) {
+  window.dispatchEvent(new CustomEvent(AI_NOTICE_EVENT, { detail: text }));
+}
+
 async function askAI(task: object): Promise<Record<string, unknown> | null> {
+  const peek = (task as { peek?: unknown }).peek === true;
   try {
     const res = await authFetch("/api/ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(task),
     });
-    if (!res.ok) return null;
-    const { text } = (await res.json()) as { text?: string };
+    if (!res.ok) {
+      if (!peek && res.status >= 429) aiNotice(AI_DOWN);
+      return null;
+    }
+    const { text, notice } = (await res.json()) as { text?: string; notice?: string };
+    if (notice) aiNotice(notice);
     const match = text?.match(/\{[\s\S]*\}/);
     return match ? (JSON.parse(match[0]) as Record<string, unknown>) : null;
   } catch {
+    if (!peek) aiNotice(AI_DOWN);
     return null;
   }
 }
@@ -132,6 +147,21 @@ export default function App() {
   const [duelState, setDuelState] = useState<DuelState | null>(null);
   const [duelError, setDuelError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const show = (e: Event) => {
+      setNotice((e as CustomEvent<string>).detail);
+      clearTimeout(timer);
+      timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    };
+    window.addEventListener(AI_NOTICE_EVENT, show);
+    return () => {
+      window.removeEventListener(AI_NOTICE_EVENT, show);
+      clearTimeout(timer);
+    };
+  }, []);
 
   const previewParam = loaded && DEV_PREVIEW && !inMiniApp ? Number(new URLSearchParams(window.location.search).get("fid")) : NaN;
   const activeFid = inMiniApp ? verified.fid : isValidFid(previewParam) ? previewParam : undefined;
@@ -285,7 +315,8 @@ export default function App() {
     tap();
     const s = familiar.stats;
     share(
-      `FID ${fmt(fid)} summoned ${capitalize(persona.name)}, a ${title(familiar)}. ⚡${s.power} 🛡${s.guard} ✨${s.luck}\nWhat lives in your number?`,
+      `${capitalize(persona.name)} answered my summon ✦ ${title(familiar)}\n⚡${s.power} 🛡${s.guard} ✨${s.luck}\n\nWhat lives in your FID?`,
+      `/f/${fid}`,
     );
   }
 
@@ -296,15 +327,24 @@ export default function App() {
     const who = `@${rival.username}`;
     const text =
       result.winner === "a"
-        ? `My ${capitalize(mine.name)} beat ${who}'s ${capitalize(theirs.name)}, ${result.a.score} to ${result.b.score}. Summon yours and challenge me.`
+        ? `My ${capitalize(mine.name)} just beat ${who}'s ${capitalize(theirs.name)}, ${result.a.score} to ${result.b.score} ⚔️\nThink yours can take it?`
         : result.winner === "b"
-          ? `${who}'s ${capitalize(theirs.name)} beat my ${capitalize(mine.name)}, ${result.b.score} to ${result.a.score}. Avenge me.`
-          : `My ${capitalize(mine.name)} and ${who}'s ${capitalize(theirs.name)} fought to a draw. Who breaks the tie?`;
-    share(text);
+          ? `${who}'s ${capitalize(theirs.name)} took down my ${capitalize(mine.name)}, ${result.b.score} to ${result.a.score}. Rematch soon ⚔️`
+          : `My ${capitalize(mine.name)} and ${who}'s ${capitalize(theirs.name)}: dead even ⚔️\nWho breaks the tie?`;
+    share(text, `/d/${fid}/${rival.fid}`);
   }
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 px-[max(16px,var(--safe-left))] pt-[calc(var(--safe-top)+16px)] pb-[calc(var(--safe-bottom)+24px)]">
+      {notice && (
+        <div
+          role="status"
+          className="reveal fixed inset-x-0 bottom-[calc(var(--safe-bottom)+12px)] z-50 mx-auto w-fit max-w-[92%] rounded-full border border-(--fc-border) bg-(--fc-muted)/90 px-4 py-2 text-center text-xs text-(--fc-muted-fg) shadow-lg backdrop-blur"
+          onClick={() => setNotice(null)}
+        >
+          {notice}
+        </div>
+      )}
       <header className="flex items-center gap-3">
         {user.pfpUrl ? (
           // eslint-disable-next-line @next/next/no-img-element

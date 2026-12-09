@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { getFid } from "@/lib/auth";
-import { duel, isValidFid, sanitizePersona, summon, type Persona } from "@/lib/familiar";
+import { duel, fallbackPersona, isValidFid, sanitizePersona, summon, type Persona } from "@/lib/familiar";
 import { cacheGet, overLimit, storeOnce } from "@/lib/limits";
 
 /**
@@ -38,6 +38,8 @@ const LIMIT_PER_DAY = 150;
 const GLOBAL_LIMIT_PER_DAY = 3000;
 const TEN_MIN = 600;
 const DAY = 86_400;
+/** Below the client's wait, so the server answers with the fallback before the client gives up. */
+const AI_TIMEOUT_MS = 9000;
 // Local dev (npm run dev) has no Farcaster sign-in, so the check only runs on the production deploy.
 const REQUIRE_SIGN_IN = process.env.VERCEL_ENV === "production";
 
@@ -91,11 +93,10 @@ function parsePersona(text: string): Persona | null {
   }
 }
 
+/** Shown, quietly, whenever the classic fallback stands in for the AI. */
+const AI_BUSY = "AI is busy right now (the API key is being overused), so this one is a classic.";
+
 export async function POST(req: Request) {
-  const apiKey = process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY;
-  if (!apiKey) {
-    return Response.json({ error: "ANTHROPIC_API_KEY is not set. See AGENTS.md." }, { status: 500 });
-  }
   let caller: number | null = null;
   if (REQUIRE_SIGN_IN) {
     caller = await getFid(req);
@@ -125,17 +126,24 @@ export async function POST(req: Request) {
     task = buildTask(body, { a: pa.name, b: pb.name })!;
   }
 
+  // Without the AI the game still works: a summon keeps the classic persona and a duel uses the client's line.
+  const fallback = async () => {
+    if (!personaKey) return Response.json({ text: "", notice: AI_BUSY });
+    const persona = await storeOnce(personaKey, fallbackPersona(summon(Number(body?.fid))));
+    return Response.json({ text: JSON.stringify(persona), notice: AI_BUSY });
+  };
+
+  const apiKey = process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY;
+  if (!apiKey) return fallback();
   if (caller !== null) {
     const fid = caller;
     if ((await overLimit(`ai:${fid}`, LIMIT_PER_10_MIN, TEN_MIN)) || (await overLimit(`ai-day:${fid}`, LIMIT_PER_DAY, DAY))) {
-      return Response.json({ error: "Too many summons. Try again later." }, { status: 429 });
+      return fallback();
     }
   }
-  if (await overLimit("ai-global", GLOBAL_LIMIT_PER_DAY, DAY)) {
-    return Response.json({ error: "The familiars are resting. Try again tomorrow." }, { status: 429 });
-  }
+  if (await overLimit("ai-global", GLOBAL_LIMIT_PER_DAY, DAY)) return fallback();
 
-  const client = new Anthropic({ apiKey });
+  const client = new Anthropic({ apiKey, timeout: AI_TIMEOUT_MS, maxRetries: 1 });
   try {
     // Haiku has no server-side refusal fallback, and Haiku 4.5 rejects the effort setting.
     const response = await client.messages.create({
@@ -144,25 +152,18 @@ export async function POST(req: Request) {
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: JSON.stringify(task) }],
     });
-    if (response.stop_reason === "refusal") {
-      return Response.json({ text: "" });
-    }
+    if (response.stop_reason === "refusal") return fallback();
     const text = response.content
       .map((block) => (block.type === "text" ? block.text : ""))
       .join("")
       .trim();
     if (personaKey) {
       const persona = parsePersona(text);
-      if (persona) return Response.json({ text: JSON.stringify(await storeOnce(personaKey, persona)) });
+      return persona ? Response.json({ text: JSON.stringify(await storeOnce(personaKey, persona)) }) : fallback();
     }
     return Response.json({ text });
   } catch (err) {
-    if (err instanceof Anthropic.RateLimitError) {
-      return Response.json({ error: "Rate limited. Try again in a few seconds." }, { status: 429 });
-    }
-    if (err instanceof Anthropic.APIError) {
-      return Response.json({ error: "AI error." }, { status: 502 });
-    }
+    if (err instanceof Anthropic.APIError) return fallback();
     throw err;
   }
 }
