@@ -59,7 +59,7 @@ function Circle({ size }: { size: number }) {
             </div>
           );
         })}
-      <div style={{ display: "flex", fontSize: Math.round(size * 0.32), lineHeight: 1 }}>{HERO_EMOJI}</div>
+      <div style={{ display: "flex", fontSize: Math.round(size * 0.36), lineHeight: 1 }}>{HERO_EMOJI}</div>
     </div>
   );
 }
@@ -67,7 +67,9 @@ function Circle({ size }: { size: number }) {
 /** Draws the brand PNGs from lib/config.ts. The background is opaque: Farcaster wants an icon with no transparency. */
 export function brandImage(width: number, height: number, opts: { withText: boolean }) {
   const short = Math.min(width, height);
-  const circle = Math.round(opts.withText ? height * 0.72 : short * 0.92);
+  const circle = Math.round(opts.withText ? Math.min(height * 0.8, width * 0.48) : short * 0.92);
+  // Text scales with the shorter 1.91:1 og height so the taller embed does not overflow its width.
+  const t = Math.min(height, width * 0.53);
   return new ImageResponse(
     (
       <div
@@ -77,7 +79,7 @@ export function brandImage(width: number, height: number, opts: { withText: bool
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          gap: Math.round(width * 0.05),
+          gap: Math.round(width * 0.04),
           backgroundColor: config.backgroundColor,
           backgroundImage: `radial-gradient(circle at ${opts.withText ? "30%" : "50%"} 50%, #2e2070 0%, ${config.backgroundColor} 70%)`,
           color: GOLD,
@@ -85,30 +87,30 @@ export function brandImage(width: number, height: number, opts: { withText: bool
       >
         <Circle size={circle} />
         {opts.withText && (
-          <div style={{ display: "flex", flexDirection: "column", maxWidth: width * 0.46 }}>
-            <div style={{ fontSize: Math.round(height * 0.035), letterSpacing: 4, color: "#b9a8ff", textTransform: "uppercase" }}>
+          <div style={{ display: "flex", flexDirection: "column", maxWidth: width * 0.44 }}>
+            <div style={{ fontSize: Math.round(t * 0.035), letterSpacing: 4, color: "#b9a8ff", textTransform: "uppercase" }}>
               {config.subtitle}
             </div>
-            <div style={{ fontSize: Math.round(height * 0.115), fontWeight: 700, lineHeight: 1.05, marginTop: Math.round(height * 0.015) }}>
+            <div style={{ fontSize: Math.round(t * 0.115), fontWeight: 700, lineHeight: 1.05, marginTop: Math.round(t * 0.015) }}>
               {config.name}
             </div>
-            <div style={{ fontSize: Math.round(height * 0.048), color: "#f5f1ff", opacity: 0.85, marginTop: Math.round(height * 0.025) }}>
+            <div style={{ fontSize: Math.round(t * 0.048), color: "#f5f1ff", opacity: 0.85, marginTop: Math.round(t * 0.025) }}>
               {config.tagline}
             </div>
-            <div style={{ display: "flex", gap: Math.round(height * 0.015), marginTop: Math.round(height * 0.05) }}>
+            <div style={{ display: "flex", gap: Math.round(t * 0.015), marginTop: Math.round(t * 0.05) }}>
               {SHOWCASE.map((emoji) => (
                 <div
                   key={emoji}
                   style={{
-                    width: Math.round(height * 0.085),
-                    height: Math.round(height * 0.085),
-                    borderRadius: Math.round(height * 0.025),
+                    width: Math.round(t * 0.085),
+                    height: Math.round(t * 0.085),
+                    borderRadius: Math.round(t * 0.025),
                     background: "#221a45",
                     border: "2px solid #342a63",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    fontSize: Math.round(height * 0.05),
+                    fontSize: Math.round(t * 0.05),
                   }}
                 >
                   {emoji}
