@@ -112,12 +112,92 @@ button {
   color: transparent;
   animation: shimmer 3s linear infinite;
 }
+@keyframes reveal-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-8deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08) rotate(2deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes fade-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.summon-ring.reverse {
+  animation-direction: reverse;
+  animation-duration: 24s;
+}
+.summon-ring.fast-ish {
+  animation-duration: 3s;
+}
+.summon-ring.reverse.fast {
+  animation-duration: 1.8s;
+}
+.charging .summon-glow {
+  animation-duration: 0.8s;
+  background: radial-gradient(circle, #7959ffaa 0%, #f2d27a22 45%, transparent 70%) !important;
+}
+.creature-pop {
+  animation: reveal-pop 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
+}
+.stat-fill {
+  transform-origin: left;
+  animation: grow-x 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s both;
+}
+.fade-pulse {
+  animation: fade-pulse 1.6s ease-in-out infinite;
+}
+.float {
+  animation: float 3.2s ease-in-out infinite;
+}
+.card-face {
+  background:
+    radial-gradient(120% 60% at 50% 0%, #2a1d6399 0%, transparent 70%),
+    #1a1338;
+}
+.btn-primary {
+  background-image: linear-gradient(180deg, #ffffff26 0%, transparent 55%);
+  box-shadow: inset 0 1px 0 #ffffff33;
+}
+.skeleton {
+  display: block;
+  background: linear-gradient(90deg, var(--fc-border) 0%, #4a3d85 50%, var(--fc-border) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .summon-ring,
   .summon-glow,
   .reveal,
   .frame-mythic,
-  .shiny-text {
+  .shiny-text,
+  .creature-pop,
+  .stat-fill,
+  .fade-pulse,
+  .float,
+  .skeleton {
     animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
   }
 }
