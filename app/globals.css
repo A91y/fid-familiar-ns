@@ -184,6 +184,106 @@ button {
   animation: shimmer 1.4s linear infinite;
 }
 
+.press {
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+  filter: brightness(0.92);
+}
+.glass {
+  background: color-mix(in srgb, var(--fc-bg) 78%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+}
+.gold-text {
+  background: linear-gradient(180deg, #fff3c9 0%, #f2d27a 55%, #c9a13b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Foil sweep over rare cards; pointer-events off so taps reach the card content. */
+@keyframes holo-sweep {
+  0%,
+  35% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  65%,
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+.holo::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 55%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #ffffff14 30%, #ff5fd21f 45%, #4da3ff1f 55%, #ffffff14 70%, transparent);
+  mix-blend-mode: screen;
+  animation: holo-sweep 5s ease-in-out infinite;
+}
+.holo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(115deg, #ffffff05 0 2px, transparent 2px 6px);
+}
+
+@keyframes burst {
+  from {
+    opacity: 0.7;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+.summon-burst {
+  border: 2px solid #f2d27a88;
+  box-shadow: 0 0 40px #7959ff88, inset 0 0 40px #7959ff55;
+  animation: burst 0.9s ease-out infinite;
+}
+
+.versus {
+  background:
+    radial-gradient(60% 50% at 0% 50%, #7959ff26, transparent),
+    radial-gradient(60% 50% at 100% 50%, #ff5fd21a, transparent),
+    #1a1338;
+}
+.winner-glow {
+  box-shadow: 0 0 0 1px #f2d27a55, 0 0 28px #f2d27a33;
+}
+@keyframes slam {
+  0% {
+    opacity: 0;
+    transform: scale(1.8);
+    letter-spacing: 0.2em;
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.96);
+  }
+  100% {
+    transform: none;
+  }
+}
+.slam {
+  animation: slam 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
+}
+@keyframes mystery-breathe {
+  50% {
+    border-color: #f2d27acc;
+    box-shadow: 0 0 12px #f2d27a33;
+  }
+}
+.mystery {
+  animation: mystery-breathe 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .summon-ring,
   .summon-glow,
@@ -194,8 +294,14 @@ button {
   .stat-fill,
   .fade-pulse,
   .float,
-  .skeleton {
+  .skeleton,
+  .slam,
+  .mystery {
     animation: none;
+  }
+  .holo::after,
+  .summon-burst {
+    display: none;
   }
   * {
     transition-duration: 0.01ms !important;
